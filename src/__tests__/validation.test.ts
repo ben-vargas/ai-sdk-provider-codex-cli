@@ -149,6 +149,17 @@ describe('validateSettings', () => {
     expect(appServerProviderOptionsSchema.safeParse({ serviceTier: 1 }).success).toBe(false);
   });
 
+  it('accepts approvalsReviewer as an app-server setting only', () => {
+    for (const approvalsReviewer of ['user', 'auto_review']) {
+      expect(validateAppServerSettings({ approvalsReviewer }).valid).toBe(true);
+      // Codex would keep a per-call reviewer for the thread's later turns.
+      expect(appServerProviderOptionsSchema.safeParse({ approvalsReviewer }).success).toBe(false);
+    }
+    const invalid = validateAppServerSettings({ approvalsReviewer: 'nobody' });
+    expect(invalid.valid).toBe(false);
+    expect(invalid.errors.some((e) => /approvalsReviewer/.test(e))).toBe(true);
+  });
+
   it('accepts addDirs with valid paths', () => {
     const res = validateSettings({ addDirs: ['../shared', '/tmp/lib'] });
     expect(res.valid).toBe(true);

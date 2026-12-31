@@ -418,6 +418,7 @@ export function buildTurnStartParams(args: {
   settings: {
     cwd?: string;
     approvalPolicy?: unknown;
+    approvalsReviewer?: TurnStartParams['approvalsReviewer'];
     sandboxPolicy?: unknown;
     effort?: TurnStartParams['effort'];
     summary?: TurnStartParams['summary'];
@@ -435,6 +436,7 @@ export function buildTurnStartParams(args: {
     input: args.input,
     cwd: args.settings.cwd,
     approvalPolicy: args.settings.approvalPolicy,
+    approvalsReviewer: args.settings.approvalsReviewer,
     sandboxPolicy: args.settings.sandboxPolicy,
     model: args.modelId,
     effort: args.settings.effort,

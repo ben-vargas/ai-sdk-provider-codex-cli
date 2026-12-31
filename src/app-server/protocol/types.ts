@@ -126,11 +126,20 @@ export interface Thread {
   [k: string]: unknown;
 }
 
+/**
+ * Who reviews approval requests. `'user'` routes them to the client;
+ * `'auto_review'` (legacy alias `'guardian_subagent'`) to an automatic reviewer.
+ * When omitted, codex >= 0.180 picks `'auto_review'` for eligible OpenAI
+ * `workspace-write` sessions (0.156 always defaulted to `'user'`).
+ */
+export type ApprovalsReviewer = 'user' | 'auto_review' | 'guardian_subagent';
+
 export interface ThreadStartParams {
   model?: string | null;
   modelProvider?: string | null;
   cwd?: string | null;
   approvalPolicy?: unknown;
+  approvalsReviewer?: ApprovalsReviewer | null;
   sandbox?: unknown;
   config?: Record<string, unknown> | null;
   baseInstructions?: string | null;
@@ -156,6 +165,8 @@ export interface ThreadStartResponse {
   modelProvider: string;
   cwd: string;
   approvalPolicy: unknown;
+  /** Effective approvals reviewer; absent on older servers. */
+  approvalsReviewer?: ApprovalsReviewer;
   sandbox: unknown;
   reasoningEffort: string | null;
   /** Effective thread service tier (codex >= 0.153); absent on older servers. */
@@ -170,6 +181,7 @@ export interface ThreadResumeParams {
   modelProvider?: string | null;
   cwd?: string | null;
   approvalPolicy?: unknown;
+  approvalsReviewer?: ApprovalsReviewer | null;
   sandbox?: unknown;
   config?: Record<string, unknown> | null;
   baseInstructions?: string | null;
@@ -210,6 +222,8 @@ export interface TurnStartParams {
   input: UserInput[];
   cwd?: string | null;
   approvalPolicy?: unknown;
+  /** Applies to this turn and the thread's subsequent turns. */
+  approvalsReviewer?: ApprovalsReviewer | null;
   sandboxPolicy?: unknown;
   model?: string | null;
   /**

@@ -36,6 +36,7 @@ import {
 import { assertValidMcpServerName } from '../config-key-utils.js';
 import type {
   AppServerApprovalPolicy,
+  AppServerApprovalsReviewer,
   AppServerMcpServerConfig,
   AppServerThreadMode,
   CodexAppServerProviderOptions,
@@ -183,6 +184,25 @@ export function mapApprovalPolicy(
   }
 
   return policy;
+}
+
+/**
+ * Reviewer sent with thread/start and thread/resume.
+ *
+ * Codex CLI >= 0.180 defaults eligible OpenAI `workspace-write` sessions to its
+ * automatic reviewer, which would bypass `serverRequests` / `autoApprove`, so
+ * approvals stay with the client unless the caller picked a reviewer.
+ *
+ * Only an explicit setting is repeated on turn/start: where a managed policy
+ * disallows `'user'`, the thread requests fall back with a warning, but
+ * turn/start would be rejected.
+ */
+function resolveThreadApprovalsReviewer(
+  settings: CodexAppServerSettings,
+): AppServerApprovalsReviewer | undefined {
+  if (settings.approvalsReviewer !== undefined) return settings.approvalsReviewer;
+  if (Object.hasOwn(settings.configOverrides ?? {}, 'approvals_reviewer')) return undefined;
+  return 'user';
 }
 
 function mergeServerRequests(
@@ -486,6 +506,7 @@ export class AppServerLanguageModel implements LanguageModelV4 {
         model: this.modelId,
         cwd: settings.cwd,
         approvalPolicy: this.mapApprovalPolicy(settings),
+        approvalsReviewer: resolveThreadApprovalsReviewer(settings),
         sandbox: mapSandboxToThreadSandboxMode(settings),
         config: configOverrides,
         baseInstructions: settings.baseInstructions,
@@ -523,6 +544,7 @@ export class AppServerLanguageModel implements LanguageModelV4 {
             model: this.modelId,
             cwd: settings.cwd,
             approvalPolicy: this.mapApprovalPolicy(settings),
+            approvalsReviewer: resolveThreadApprovalsReviewer(settings),
             sandbox: mapSandboxToThreadSandboxMode(settings),
             config: configOverrides,
             baseInstructions: settings.baseInstructions,
@@ -692,6 +714,7 @@ export class AppServerLanguageModel implements LanguageModelV4 {
       defaultTurnParams: {
         cwd: settings.cwd,
         approvalPolicy: this.mapApprovalPolicy(settings),
+        approvalsReviewer: settings.approvalsReviewer,
         sandboxPolicy: mapSandboxToTurnSandboxPolicy(settings),
         effort: settings.effort,
         summary: settings.summary,
@@ -1058,6 +1081,7 @@ export class AppServerLanguageModel implements LanguageModelV4 {
       settings: {
         cwd: settings.cwd,
         approvalPolicy: this.mapApprovalPolicy(settings),
+        approvalsReviewer: settings.approvalsReviewer,
         sandboxPolicy: mapSandboxToTurnSandboxPolicy(settings),
         effort: settings.effort,
         summary: settings.summary,

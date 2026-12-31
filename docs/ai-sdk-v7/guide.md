@@ -232,7 +232,7 @@ Recommended defaults for CI/local automation:
 Two distinct approval systems exist; don't conflate them:
 
 - **AI SDK tool approvals** (`toolApproval` on `generateText`/`streamText`) gate tools _you_ define in the AI SDK tool loop. Codex does not see these.
-- **Codex-native approvals** gate commands, file changes, skills, and MCP tool calls that Codex executes itself. Handle them with app-server `serverRequests` handlers, or set `autoApprove: true` to accept them by default. The stream surfaces them as `tool-approval-request` parts.
+- **Codex-native approvals** gate commands, file changes, skills, and MCP tool calls that Codex executes itself. Handle them with app-server `serverRequests` handlers, or set `autoApprove: true` to accept them by default. The stream surfaces them as `tool-approval-request` parts. To let Codex's own reviewer model decide instead, set `approvalsReviewer: 'auto_review'`; your handlers are then bypassed.
 
 ## Streaming Behavior
 

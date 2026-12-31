@@ -231,6 +231,11 @@ await generateText({
 
 **Approvals**
 
+- `approvalsReviewer` ('user' | 'auto_review'): Who answers approval requests.
+  - `'user'` (default) sends them to this client, i.e. your `serverRequests` handlers or `autoApprove`. The provider sends it on `thread/start` / `thread/resume` because Codex CLI >= 0.180 would otherwise pick `'auto_review'` for eligible sessions (OpenAI provider, `workspace-write`, `on-request` or `granular` policy).
+  - `'auto_review'` lets a Codex reviewer model approve or deny them instead of your handlers. It can let a command run outside the sandbox, and it uses extra tokens.
+  - The default also takes precedence over `approvals_reviewer` in `~/.codex/config.toml`. Set `approvalsReviewer: 'auto_review'` (or `configOverrides.approvals_reviewer`) to keep using automatic review.
+  - Provider / model setting only: Codex would keep a per-call value for the thread's later turns.
 - `autoApprove` (boolean): Default approval response when no custom handler is provided (covers command execution, file changes, skills, and MCP tool call elicitations).
 - `serverRequests` (CodexAppServerRequestHandlers): Typed handlers for server-initiated JSON-RPC requests (command approvals, file-change approvals, skill approvals, MCP elicitations, dynamic tool calls, auth refresh, plus an `unhandled` fallback).
 

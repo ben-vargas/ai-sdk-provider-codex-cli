@@ -378,6 +378,7 @@ See [docs/ai-sdk-v7/configuration.md](docs/ai-sdk-v7/configuration.md) for the f
 - `includeRawChunks`: emit raw JSON-RPC notifications as `raw` stream parts by default (per call, prefer the standard AI SDK v7 option `include: { rawChunks: true }` on `streamText`)
 - `serverRequests`: typed handlers for server-initiated JSON-RPC requests
 - `autoApprove`: default approval response when no custom handler is provided (covers command execution, file changes, skills, and MCP tool call approvals via `mcpServer/elicitation/request` on Codex >= 0.139)
+- `approvalsReviewer`: who answers Codex approval requests. `'user'` (default) sends them to your `serverRequests` handlers / `autoApprove`; `'auto_review'` lets a Codex reviewer model decide, including on commands outside the sandbox. Left to itself, Codex CLI >= 0.180 picks `'auto_review'` for eligible OpenAI `workspace-write` sessions
 - `persistExtendedHistory`: request extended thread history persistence
 - `serviceTier`: Codex fast mode (`'fast'`), `'ultrafast'`, or `'default'` to force standard speed; sent on thread/start, thread/resume and every turn/start. A per-call `providerOptions['codex-app-server'].serviceTier` is sent as `serviceTierForTurn` and applies to that call's turn only (see [Fast mode (service tier)](#fast-mode-service-tier))
 - `threadMode`: `stateless` (default) or `persistent` automatic thread reuse

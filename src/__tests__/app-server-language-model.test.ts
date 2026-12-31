@@ -858,6 +858,83 @@ describe('AppServerLanguageModel', () => {
     });
   });
 
+  describe('approvals reviewer (codex >= 0.180 reviews approvals automatically by default)', () => {
+    type ReviewerParams = { approvalsReviewer?: unknown; config?: unknown };
+
+    it('pins approvals to the client on thread/start and thread/resume, but not on turn/start', async () => {
+      const client = new FakeClient();
+      const model = new AppServerLanguageModel({
+        id: 'gpt-6-sol',
+        client: client as never,
+        settings: { approvalPolicy: 'on-request', sandboxPolicy: 'workspace-write' },
+      });
+
+      await model.doGenerate({ prompt: [{ role: 'user', content: 'new thread' }] as never });
+      await model.doGenerate({
+        prompt: [{ role: 'user', content: 'resumed thread' }] as never,
+        providerOptions: { 'codex-app-server': { threadId: 'thr_existing' } },
+      });
+
+      expect((client.threadStartCalls[0] as ReviewerParams).approvalsReviewer).toBe('user');
+      expect((client.threadResumeCalls[0] as ReviewerParams).approvalsReviewer).toBe('user');
+      // A managed policy that disallows 'user' degrades to a warning on the thread
+      // requests, but would fail turn/start.
+      expect(client.turnStartCalls).toHaveLength(2);
+      for (const call of client.turnStartCalls) {
+        expect((call as ReviewerParams).approvalsReviewer).toBeUndefined();
+      }
+    });
+
+    it.each(['auto_review', 'user'] as const)(
+      'sends an explicit %s on thread/start, thread/resume and every turn/start',
+      async (approvalsReviewer) => {
+        const client = new FakeClient();
+        let session: { injectMessage: (content: string) => Promise<void> } | undefined;
+        const model = new AppServerLanguageModel({
+          id: 'gpt-6-sol',
+          client: client as never,
+          settings: {
+            approvalsReviewer,
+            onSessionCreated: (created) => {
+              session = created as typeof session;
+            },
+          },
+        });
+
+        await model.doGenerate({ prompt: [{ role: 'user', content: 'new thread' }] as never });
+        await session?.injectMessage('follow-up');
+        await model.doGenerate({
+          prompt: [{ role: 'user', content: 'resumed thread' }] as never,
+          providerOptions: { 'codex-app-server': { threadId: 'thr_existing' } },
+        });
+
+        expect(client.turnStartCalls).toHaveLength(3);
+        for (const call of [
+          client.threadStartCalls[0],
+          client.threadResumeCalls[0],
+          ...client.turnStartCalls,
+        ]) {
+          expect((call as ReviewerParams).approvalsReviewer).toBe(approvalsReviewer);
+        }
+      },
+    );
+
+    it('leaves the choice to configOverrides.approvals_reviewer when that is set', async () => {
+      const client = new FakeClient();
+      const model = new AppServerLanguageModel({
+        id: 'gpt-6-sol',
+        client: client as never,
+        settings: { configOverrides: { approvals_reviewer: 'auto_review' } },
+      });
+
+      await model.doGenerate({ prompt: [{ role: 'user', content: 'override' }] as never });
+
+      const threadStart = client.threadStartCalls[0] as ReviewerParams;
+      expect(threadStart.approvalsReviewer).toBeUndefined();
+      expect(threadStart.config).toEqual({ approvals_reviewer: 'auto_review' });
+    });
+  });
+
   describe('service tier (fast mode)', () => {
     it('sends serviceTier on thread/start and turn/start when configured', async () => {
       const client = new FakeClient();

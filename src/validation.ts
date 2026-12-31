@@ -243,6 +243,7 @@ export const appServerSettingsSchema = z
     summary: z.enum(['auto', 'concise', 'detailed', 'none']).optional(),
     serviceTier: serviceTierSchema.optional(),
     approvalPolicy: appServerApprovalPolicySchema.optional(),
+    approvalsReviewer: z.enum(['user', 'auto_review']).optional(),
     sandboxPolicy: sandboxPolicySchema.optional(),
     baseInstructions: z.string().optional(),
     developerInstructions: z.string().optional(),
