@@ -5,7 +5,7 @@ import { codexExec } from 'ai-sdk-provider-codex-cli';
 
 const exampleCwd = dirname(fileURLToPath(import.meta.url));
 
-const model = codexExec('gpt-6-sol', {
+const model = codexExec('gpt-6.2-sol', {
   reasoningEffort: 'medium',
   allowNpx: true,
   skipGitRepoCheck: true,

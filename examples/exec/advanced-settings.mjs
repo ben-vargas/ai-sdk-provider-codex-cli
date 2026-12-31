@@ -4,7 +4,7 @@ import { codexExec } from 'ai-sdk-provider-codex-cli';
 async function main() {
   // Example 1: High reasoning effort
   console.log('=== Example 1: Deep Reasoning ===');
-  const deepThinking = codexExec('gpt-6-sol', {
+  const deepThinking = codexExec('gpt-6.2-sol', {
     allowNpx: true,
     skipGitRepoCheck: true,
     reasoningEffort: 'high',
@@ -20,7 +20,7 @@ async function main() {
 
   // Example 2: Web search enabled
   console.log('\n=== Example 2: Web Search ===');
-  const withWebSearch = codexExec('gpt-6-sol', {
+  const withWebSearch = codexExec('gpt-6.2-sol', {
     reasoningEffort: 'medium',
     allowNpx: true,
     skipGitRepoCheck: true,
@@ -35,7 +35,7 @@ async function main() {
 
   // Example 3: Generic config overrides
   console.log('\n=== Example 3: Advanced Config ===');
-  const advanced = codexExec('gpt-6-sol', {
+  const advanced = codexExec('gpt-6.2-sol', {
     reasoningEffort: 'medium',
     allowNpx: true,
     configOverrides: {
@@ -53,7 +53,7 @@ async function main() {
 
   // Example 4: Combined settings
   console.log('\n=== Example 4: All Features ===');
-  const fullFeatured = codexExec('gpt-6-sol', {
+  const fullFeatured = codexExec('gpt-6.2-sol', {
     allowNpx: true,
     skipGitRepoCheck: true,
     reasoningEffort: 'medium',

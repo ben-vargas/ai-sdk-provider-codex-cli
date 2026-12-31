@@ -1,0 +1,22 @@
+{
+  "method": "item/completed",
+  "params": {
+    "item": {
+      "type": "agentMessage",
+      "moderation": null,
+      "id": "msg_01800000000000000000000000000000000000000000000000",
+      "text": "pong",
+      "phase": "final_answer",
+      "memoryCitation": null,
+      "delivery": null,
+      "questions": null,
+      "fileEnvironment": null,
+      "startedAtMs": 1798742216607,
+      "completedAtMs": 1798742216619
+    },
+    "threadId": "01990000-0000-7000-8000-000000000031",
+    "turnId": "01990000-0000-7000-8000-000000000032",
+    "contentTokenCount": 2,
+    "completedAtMs": 1798742216619
+  }
+}

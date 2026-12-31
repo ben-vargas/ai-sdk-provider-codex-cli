@@ -10,12 +10,12 @@ import { generateText } from 'ai';
 import { createCodexAppServer } from 'ai-sdk-provider-codex-cli';
 
 const appServer = createCodexAppServer({
-  defaultSettings: { minCodexVersion: '0.156.0', idleTimeoutMs: 30000 },
+  defaultSettings: { minCodexVersion: '0.180.0', idleTimeoutMs: 30000 },
 });
 
 try {
   async function main() {
-    const modelId = 'gpt-6-sol';
+    const modelId = 'gpt-6.2-sol';
 
     console.log(`=== Service tiers advertised for ${modelId} ===`);
     const { models } = await appServer.listModels();

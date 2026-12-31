@@ -44,11 +44,11 @@ export interface CodexAppServerProvider extends ProviderV4 {
  * @example
  * ```ts
  * const provider = createCodexAppServer({
- *   defaultSettings: { minCodexVersion: '0.156.0' },
+ *   defaultSettings: { minCodexVersion: '0.180.0' },
  * });
  *
  * try {
- *   const model = provider('gpt-6-astra');
+ *   const model = provider('gpt-6.3-astra');
  *   // use with generateText / streamText / generateObject
  * } finally {
  *   await provider.close();

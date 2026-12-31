@@ -2,7 +2,7 @@ import { generateText } from 'ai';
 import { codexExec } from 'ai-sdk-provider-codex-cli';
 
 async function main() {
-  const model = codexExec('gpt-6-sol', {
+  const model = codexExec('gpt-6.2-sol', {
     allowNpx: true,
     skipGitRepoCheck: true,
     reasoningEffort: 'medium',

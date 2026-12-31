@@ -8,8 +8,8 @@
     "openai",
     "cli",
     "language-model",
-    "gpt-6-sol",
-    "gpt-6-astra",
+    "gpt-6.2-sol",
+    "gpt-6.3-astra",
     "provider"
   ],
   "homepage": "https://github.com/ben-vargas/ai-sdk-provider-codex-cli",
@@ -62,7 +62,7 @@
     "jsonc-parser": "^3.3.1"
   },
   "optionalDependencies": {
-    "@openai/codex": "^0.156.1"
+    "@openai/codex": "^0.180.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.14.0",

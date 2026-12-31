@@ -29,6 +29,18 @@ function loadJsonFixtures(dir: string): unknown[] {
     .map((name) => JSON.parse(readFileSync(join(folder, name), 'utf8')));
 }
 
+function parseNotificationFixture(name: string): Record<string, unknown> {
+  const fixture = JSON.parse(readFileSync(join(fixturesRoot, 'notifications', name), 'utf8')) as {
+    method: string;
+    params: Record<string, unknown>;
+  };
+  const schema = incomingNotificationSchemas[fixture.method];
+  expect(schema, `missing schema for ${fixture.method}`).toBeDefined();
+  const result = schema!.safeParse(fixture.params);
+  expect(result.success, JSON.stringify(!result.success && result.error.issues)).toBe(true);
+  return result.success ? (result.data as Record<string, unknown>) : {};
+}
+
 describe('app-server protocol validators', () => {
   it('parses notification fixtures', () => {
     const fixtures = loadJsonFixtures('notifications') as Array<{
@@ -483,24 +495,8 @@ describe('codex 0.153.4 protocol shapes', () => {
   // Every fixture below was captured from a real `codex app-server` 0.153.4
   // turn on gpt-6-astra; only the cwd (/tmp/project) and the thread/turn/item
   // identifiers were replaced with synthetic values of the same shape.
-  function loadFixture(name: string): { method: string; params: Record<string, unknown> } {
-    return JSON.parse(readFileSync(join(fixturesRoot, 'notifications', name), 'utf8')) as {
-      method: string;
-      params: Record<string, unknown>;
-    };
-  }
-
-  function parse(name: string) {
-    const fixture = loadFixture(name);
-    const schema = incomingNotificationSchemas[fixture.method];
-    expect(schema, `missing schema for ${fixture.method}`).toBeDefined();
-    const result = schema!.safeParse(fixture.params);
-    expect(result.success, JSON.stringify(!result.success && result.error.issues)).toBe(true);
-    return result.success ? (result.data as Record<string, unknown>) : {};
-  }
-
   it('parses thread/started with the 0.153 thread metadata (model, reasoningEffort, cliVersion)', () => {
-    const data = parse('thread-started-codex-0153.json');
+    const data = parseNotificationFixture('thread-started-codex-0153.json');
     const thread = data.thread as Record<string, unknown>;
     expect(thread.model).toBe('gpt-6-astra');
     expect(thread.reasoningEffort).toBe('xhigh');
@@ -509,11 +505,11 @@ describe('codex 0.153.4 protocol shapes', () => {
   });
 
   it('parses turn/started and turn/completed with itemsView/startedAt/durationMs', () => {
-    const started = parse('turn-started-codex-0153.json');
+    const started = parseNotificationFixture('turn-started-codex-0153.json');
     expect((started.turn as Record<string, unknown>).status).toBe('inProgress');
     expect((started.turn as Record<string, unknown>).itemsView).toBe('notLoaded');
 
-    const completed = parse('turn-completed-codex-0153.json');
+    const completed = parseNotificationFixture('turn-completed-codex-0153.json');
     const turn = completed.turn as Record<string, unknown>;
     expect(turn.status).toBe('completed');
     expect(turn.itemsView).toBe('summary');
@@ -524,7 +520,7 @@ describe('codex 0.153.4 protocol shapes', () => {
   });
 
   it('parses agentMessage items carrying delivery/questions and completedAtMs', () => {
-    const data = parse('item-completed-agent-message-codex-0153.json');
+    const data = parseNotificationFixture('item-completed-agent-message-codex-0153.json');
     const item = data.item as Record<string, unknown>;
     expect(item.type).toBe('agentMessage');
     expect(item.phase).toBe('final_answer');
@@ -534,7 +530,7 @@ describe('codex 0.153.4 protocol shapes', () => {
   });
 
   it('parses userMessage items started by the server (clientId, text_elements)', () => {
-    const data = parse('item-started-user-message-codex-0153.json');
+    const data = parseNotificationFixture('item-started-user-message-codex-0153.json');
     const item = data.item as { type: string; content: Array<{ type: string }> };
     expect(item.type).toBe('userMessage');
     expect(item.content[0]?.type).toBe('text');
@@ -542,7 +538,7 @@ describe('codex 0.153.4 protocol shapes', () => {
   });
 
   it('parses thread/tokenUsage/updated including cacheWriteInputTokens', () => {
-    const data = parse('token-usage-updated-codex-0153.json');
+    const data = parseNotificationFixture('token-usage-updated-codex-0153.json');
     const usage = data.tokenUsage as { last: Record<string, number>; modelContextWindow: number };
     expect(usage.last.inputTokens).toBe(16539);
     expect(usage.last.cacheWriteInputTokens).toBe(0);
@@ -646,6 +642,65 @@ describe('codex 0.153.4 protocol shapes', () => {
       },
     });
     expect(result.success).toBe(true);
+  });
+});
+
+describe('codex 0.180.0 protocol shapes', () => {
+  // Captured from a real `codex app-server` 0.180.0 turn on gpt-6.2-sol; only the
+  // cwd (/tmp/project) and the thread/turn/item identifiers were replaced.
+  it('parses thread/started with environments and originator', () => {
+    const data = parseNotificationFixture('thread-started-codex-0180.json');
+    const thread = data.thread as Record<string, unknown>;
+    expect(thread.cliVersion).toBe('0.180.0');
+    expect(thread.model).toBe('gpt-6.2-sol');
+    expect(thread.historyMode).toBe('paginated');
+    expect(thread.originator).toBe('ai-sdk-provider-codex-cli');
+  });
+
+  it('parses agentMessage items with their own lifecycle timestamps', () => {
+    const data = parseNotificationFixture('item-completed-agent-message-codex-0180.json');
+    const item = data.item as Record<string, unknown>;
+    expect(item).toMatchObject({ type: 'agentMessage', text: 'pong', phase: 'final_answer' });
+    expect(item.moderation).toBeNull();
+    expect(item.fileEnvironment).toBeNull();
+    expect(typeof item.startedAtMs).toBe('number');
+    expect(typeof item.completedAtMs).toBe('number');
+    expect(data.contentTokenCount).toBe(2);
+  });
+
+  it('parses turn/completed with clientTurnId and rootTurnId', () => {
+    const data = parseNotificationFixture('turn-completed-codex-0180.json');
+    const turn = data.turn as Record<string, unknown>;
+    expect(turn.status).toBe('completed');
+    expect(turn.clientTurnId).toBeNull();
+    expect(turn.rootTurnId).toBe(turn.id);
+  });
+
+  it('lists the error codes added since 0.156', () => {
+    const codes = [
+      'apiKeySpendLimitExceeded',
+      'projectSpendLimitExceeded',
+      'organizationSpendLimitExceeded',
+      'gatewaySpendLimitExceeded',
+      'flexUnavailable',
+      'modelNotFound',
+      'policyCapacityUnavailable',
+      'inferenceHookDenied',
+      'bioPolicy',
+      'tooManyDenials',
+    ] as const;
+    // Compile-time: fails if a code is only covered by the `string & {}` member.
+    const listed: Extract<CodexErrorInfo, (typeof codes)[number]>[] = [...codes];
+
+    for (const codexErrorInfo of listed) {
+      const result = incomingNotificationSchemas['error']!.safeParse({
+        threadId: 'thr_1',
+        turnId: 'turn_1',
+        willRetry: false,
+        error: { message: 'boom', codexErrorInfo, additionalDetails: null },
+      });
+      expect(result.success, codexErrorInfo).toBe(true);
+    }
   });
 });
 

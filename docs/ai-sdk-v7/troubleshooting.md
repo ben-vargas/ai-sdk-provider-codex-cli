@@ -58,6 +58,17 @@ Also check `codex --version`; upgrading the CLI (`npm i -g @openai/codex@latest`
 - Exec commands end as `failed` without an exit code: Codex CLI >= 0.174 honors `approvalMode: 'on-request'`, and `codex exec` rejects approval requests that have no automatic reviewer. Use `'never'` with a wider `sandboxMode` or `addDirs`, or the app-server provider with `serverRequests` handlers.
 - App-server: Codex-native approval requests (commands, file changes, skills, MCP elicitations) need a `serverRequests` handler or `autoApprove: true`; otherwise the provider answers with its default policy and your turn may be blocked from doing what you expected.
 
+## Project config or MCP servers are ignored in exec mode
+
+Since Codex CLI 0.169, `codex exec` ignores a project's `.codex/config.toml`, including the MCP servers it defines, until the project is trusted. Older CLIs trusted it implicitly when the sandbox was writable. Trust the project once in `~/.codex/config.toml` (or accept the prompt in the interactive `codex`):
+
+```toml
+[projects."/absolute/path/to/project"]
+trust_level = "trusted"
+```
+
+Servers passed through the provider's `mcpServers` setting are not affected.
+
 ## Streaming emits only a final chunk
 
 - `codexExec` mode: expected — `codex exec --experimental-json` emits completed-item events, not deltas. The provider still uses AI SDK's standard stream API.

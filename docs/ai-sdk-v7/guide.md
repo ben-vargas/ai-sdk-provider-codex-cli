@@ -61,7 +61,7 @@ console.log(models.map((m) => m.id));
 await provider.close();
 ```
 
-The examples in these docs use `gpt-6-astra`, the default model returned by `model/list` at the time of writing. Substitute whatever `listModels()` returns for you.
+The examples in these docs use `gpt-6.3-astra`, the default model returned by `model/list` at the time of writing. Substitute whatever `listModels()` returns for you.
 
 ## Basic Usage
 
@@ -70,7 +70,7 @@ import { generateText, streamText, generateObject } from 'ai';
 import { codexExec } from 'ai-sdk-provider-codex-cli';
 import { z } from 'zod';
 
-const model = codexExec('gpt-6-astra', {
+const model = codexExec('gpt-6.3-astra', {
   allowNpx: true,
   skipGitRepoCheck: true,
   approvalMode: 'never',
@@ -143,7 +143,7 @@ AI SDK v7 adds a provider-agnostic, top-level `reasoning` option. This provider 
 
 ```js
 const { text } = await generateText({
-  model: codexExec('gpt-6-astra', { allowNpx: true, skipGitRepoCheck: true }),
+  model: codexExec('gpt-6.3-astra', { allowNpx: true, skipGitRepoCheck: true }),
   reasoning: 'high', // 'provider-default' | 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' ('max' / 'ultra' only via provider options)
   prompt: 'Prove that the square root of 2 is irrational.',
 });
@@ -165,7 +165,7 @@ import { generateText } from 'ai';
 import { codexExec, createCodexAppServer } from 'ai-sdk-provider-codex-cli';
 
 // exec: emits -c service_tier="fast"
-const fastExec = codexExec('gpt-6-sol', {
+const fastExec = codexExec('gpt-6.2-sol', {
   allowNpx: true,
   skipGitRepoCheck: true,
   serviceTier: 'fast',
@@ -173,7 +173,7 @@ const fastExec = codexExec('gpt-6-sol', {
 
 // app-server: serviceTier is sent on thread/start, thread/resume and every turn/start
 const appServer = createCodexAppServer();
-const fastAppServer = appServer('gpt-6-sol', { serviceTier: 'fast' });
+const fastAppServer = appServer('gpt-6.2-sol', { serviceTier: 'fast' });
 
 // per call: force standard speed for one request
 await generateText({
@@ -248,7 +248,7 @@ import { createCodexAppServer } from 'ai-sdk-provider-codex-cli';
 
 const provider = createCodexAppServer();
 const result = await streamText({
-  model: provider('gpt-6-astra'),
+  model: provider('gpt-6.3-astra'),
   prompt: 'List the files here, then summarize the largest one.',
 });
 
@@ -269,7 +269,7 @@ To see the raw Codex JSON-RPC notifications as `raw` stream parts, opt in with t
 
 ```js
 const result = await streamText({
-  model: provider('gpt-6-astra'),
+  model: provider('gpt-6.3-astra'),
   prompt: 'Say hello.',
   include: { rawChunks: true },
 });
@@ -292,7 +292,7 @@ import { createCodexAppServer } from 'ai-sdk-provider-codex-cli';
 const provider = createCodexAppServer();
 
 const first = await generateText({
-  model: provider('gpt-6-astra'),
+  model: provider('gpt-6.3-astra'),
   prompt: 'Start a migration checklist.',
   providerOptions: {
     'codex-app-server': { threadMode: 'persistent' },
@@ -302,7 +302,7 @@ const first = await generateText({
 const threadId = first.finalStep.providerMetadata?.['codex-app-server']?.threadId;
 
 const second = await generateText({
-  model: provider('gpt-6-astra'),
+  model: provider('gpt-6.3-astra'),
   prompt: 'Continue from step 2.',
   providerOptions: {
     'codex-app-server': { threadId },
@@ -358,7 +358,7 @@ const customCodex = createCodexExec({
 });
 
 // Model-specific override
-const model = customCodex('gpt-6-astra', {
+const model = customCodex('gpt-6.3-astra', {
   logger: false, // Disable logging for this model only
 });
 ```
@@ -381,7 +381,7 @@ const codex = createCodexExec({
 
 try {
   const result = await generateText({
-    model: codex('gpt-6-astra'),
+    model: codex('gpt-6.3-astra'),
     prompt: 'Hello!',
   });
   console.log(result.text);

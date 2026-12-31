@@ -108,7 +108,7 @@ export interface ModelInfo {
   serviceTiers?: ModelServiceTier[];
   /** Catalog default service tier id for this model, when one is configured (codex >= 0.153). */
   defaultServiceTier?: string | null;
-  /** @deprecated Superseded by `serviceTiers`; still emitted by codex 0.153-0.164. */
+  /** @deprecated Superseded by `serviceTiers`; still emitted by codex 0.153-0.180. */
   additionalSpeedTiers?: string[];
   [k: string]: unknown;
 }
@@ -258,10 +258,9 @@ export interface TurnStartParams {
  *
  * The known string codes are listed for narrowing and autocompletion, and the
  * trailing `(string & {})` member mirrors the validator's forward-compat
- * `z.string()` catch-all, so a newer Codex CLI's string codes (0.153 added
- * `rateLimitExceeded`, `sessionBudgetExceeded`, `misalignmentPolicyViolation`)
- * are always representable and comparable without casts. Compare against the
- * known literals and treat anything else as a generic error.
+ * `z.string()` catch-all, so a newer Codex CLI's string codes are always
+ * representable and comparable without casts. Compare against the known
+ * literals (synced with codex 0.180) and treat anything else as a generic error.
  *
  * Object variants are enumerated explicitly and deliberately NOT given an open
  * `Record<string, unknown>` catch-all: an index-signature member would turn
@@ -273,11 +272,21 @@ export interface TurnStartParams {
 export type CodexErrorInfo =
   | 'contextWindowExceeded'
   | 'usageLimitExceeded'
+  | 'apiKeySpendLimitExceeded'
+  | 'projectSpendLimitExceeded'
+  | 'organizationSpendLimitExceeded'
+  | 'gatewaySpendLimitExceeded'
   | 'rateLimitExceeded'
   | 'sessionBudgetExceeded'
   | 'misalignmentPolicyViolation'
+  | 'flexUnavailable'
   | 'serverOverloaded'
+  | 'modelNotFound'
+  | 'policyCapacityUnavailable'
+  | 'inferenceHookDenied'
   | 'cyberPolicy'
+  | 'bioPolicy'
+  | 'tooManyDenials'
   | 'internalServerError'
   | 'unauthorized'
   | 'badRequest'

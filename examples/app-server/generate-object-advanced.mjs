@@ -12,15 +12,15 @@ import { createCodexAppServer } from 'ai-sdk-provider-codex-cli';
 import { z } from 'zod';
 
 const appServer = createCodexAppServer({
-  defaultSettings: { minCodexVersion: '0.156.0', idleTimeoutMs: 30000 },
+  defaultSettings: { minCodexVersion: '0.180.0', idleTimeoutMs: 30000 },
 });
 
 try {
   console.log(' Codex CLI - Advanced Object Generation\n');
 
-  // Use gpt-6-sol at medium reasoning effort for structured outputs.
-  // gpt-6-sol also exposes xhigh, max and ultra for deeper reasoning.
-  const model = appServer('gpt-6-sol', {
+  // Use gpt-6.2-sol at medium reasoning effort for structured outputs.
+  // gpt-6.2-sol also exposes xhigh, max and ultra for deeper reasoning.
+  const model = appServer('gpt-6.2-sol', {
     approvalPolicy: 'on-request',
     sandboxPolicy: { type: 'workspaceWrite' },
     effort: 'medium',
