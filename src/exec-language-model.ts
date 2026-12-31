@@ -43,6 +43,7 @@ import {
   isValidConfigOverrideKey,
 } from './config-key-utils.js';
 import {
+  addCodexUsage,
   createEmptyCodexUsage,
   IGNORED_SETTING_WARNINGS,
   isDeprecatedApprovalPolicyAlias,
@@ -1127,7 +1128,7 @@ export class ExecLanguageModel implements LanguageModelV4 {
         let stdoutBuffer = '';
         const activeTools = new Map<string, ActiveToolItem>();
         let responseMetadataSent = false;
-        let lastUsage: LanguageModelV4Usage | undefined;
+        let totalUsage: LanguageModelV4Usage | undefined;
         let turnFailureMessage: string | undefined;
 
         // Remove the provider-owned --output-last-message file (and the temp
@@ -1310,7 +1311,7 @@ export class ExecLanguageModel implements LanguageModelV4 {
             controller.enqueue({ type: 'text-end', id: textId });
           }
 
-          const usageSummary: LanguageModelV4Usage = lastUsage ?? createEmptyCodexUsage();
+          const usageSummary: LanguageModelV4Usage = totalUsage ?? createEmptyCodexUsage();
           const totalTokens =
             (usageSummary.inputTokens.total ?? 0) + (usageSummary.outputTokens.total ?? 0);
           this.logger.info(
@@ -1356,7 +1357,9 @@ export class ExecLanguageModel implements LanguageModelV4 {
           if (event.type === 'turn.completed') {
             const usageEvent = this.extractUsage(event);
             if (usageEvent) {
-              lastUsage = usageEvent;
+              // While a goal is active, Codex CLI >= 0.178 keeps the run going and
+              // reports each turn separately, so one run can have several of these.
+              totalUsage = totalUsage ? addCodexUsage(totalUsage, usageEvent) : usageEvent;
             }
             return;
           }

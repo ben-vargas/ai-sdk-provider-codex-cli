@@ -107,6 +107,45 @@ describe('ExecLanguageModel', () => {
     expect(res.finishReason).toEqual({ unified: 'stop', raw: undefined });
   });
 
+  it('sums usage over the turns of an active goal and returns the last answer', async () => {
+    // Emitted by `codex exec --experimental-json` 0.180.0 for a goal that takes two
+    // turns (thread id anonymized): since 0.178 the run continues until the goal ends
+    // and reports usage per turn.
+    const lines = [
+      '{"type":"thread.started","thread_id":"01990000-0000-7000-8000-000000000020"}',
+      '{"type":"turn.started"}',
+      '{"type":"item.completed","item":{"id":"item_0","type":"tool_call","tool":"goalscreate_goal"}}',
+      '{"type":"item.completed","item":{"id":"item_1","type":"agent_message","text":"Turn one done."}}',
+      '{"type":"turn.completed","usage":{"input_tokens":300,"cached_input_tokens":100,"cache_write_input_tokens":20,"output_tokens":30,"reasoning_output_tokens":4}}',
+      '{"type":"turn.started"}',
+      '{"type":"item.completed","item":{"id":"item_2","type":"tool_call","tool":"goalsupdate_goal"}}',
+      '{"type":"item.completed","item":{"id":"item_3","type":"agent_message","text":"Goal finished."}}',
+      '{"type":"turn.completed","usage":{"input_tokens":3000,"cached_input_tokens":2000,"cache_write_input_tokens":0,"output_tokens":300,"reasoning_output_tokens":40}}',
+    ];
+    (childProc as any).__setSpawnMock(makeMockSpawn(lines, 0));
+
+    const model = new ExecLanguageModel({
+      id: 'gpt-5',
+      settings: { allowNpx: true, color: 'never' },
+    });
+    const res = await model.doGenerate({
+      prompt: [{ role: 'user', content: 'Finish the goal' }] as any,
+    });
+
+    expect(res.content).toEqual([{ type: 'text', text: 'Goal finished.' }]);
+    expect(res.usage).toMatchObject({
+      inputTokens: { total: 3300, noCache: 1180, cacheRead: 2100, cacheWrite: 20 },
+      outputTokens: { total: 330, reasoning: 44 },
+    });
+    expect(res.usage.raw).toEqual({
+      input_tokens: 3300,
+      cached_input_tokens: 2100,
+      cache_write_input_tokens: 20,
+      output_tokens: 330,
+      reasoning_output_tokens: 44,
+    });
+  });
+
   it('parses the codex 0.153.4 exec JSONL stream (gpt-6-astra) with the extended usage fields', async () => {
     // Captured from `codex exec --experimental-json -m gpt-6-astra` on 0.153.4 (thread id anonymized).
     const lines = [
