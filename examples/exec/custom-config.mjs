@@ -10,7 +10,7 @@ const model = codexExec('gpt-6-sol', {
   skipGitRepoCheck: true,
   // try fully autonomous mode (be careful):
   // fullAuto: true, // deprecated since Codex CLI 0.147: same as sandboxMode: 'workspace-write'
-  approvalMode: 'on-request',
+  approvalMode: 'never',
   sandboxMode: 'workspace-write',
   color: 'never',
 });

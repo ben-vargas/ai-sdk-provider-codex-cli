@@ -18,7 +18,7 @@ console.log(' Codex CLI - Advanced Object Generation\n');
 const model = codexExec('gpt-6-sol', {
   allowNpx: true,
   skipGitRepoCheck: true,
-  approvalMode: 'on-request',
+  approvalMode: 'never',
   sandboxMode: 'workspace-write',
   color: 'never',
   reasoningEffort: 'medium',

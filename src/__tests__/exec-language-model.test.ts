@@ -1119,7 +1119,7 @@ describe('ExecLanguageModel', () => {
     expect(overrideIdx).toBeGreaterThan(settingIdx);
   });
 
-  it('defaults to approval_policy=on-request and sandbox_mode=workspace-write', async () => {
+  it('defaults to approval_policy=never and sandbox_mode=workspace-write', async () => {
     let lastArgs: string[] = [];
     const lines = [
       JSON.stringify({ type: 'thread.started', thread_id: 'thread-defaults' }),
@@ -1139,10 +1139,34 @@ describe('ExecLanguageModel', () => {
     });
     await model.doGenerate({ prompt: [{ role: 'user', content: 'Hi' }] as any });
 
-    expect(lastArgs).toContain('approval_policy=on-request');
+    // Codex CLI >= 0.174 honors the policy it is given; older CLIs forced `never`.
+    expect(lastArgs.filter((arg) => arg.startsWith('approval_policy='))).toEqual([
+      'approval_policy=never',
+    ]);
     expect(lastArgs).toContain('sandbox_mode=workspace-write');
-    expect(lastArgs.join(' ')).not.toContain('approval_policy=on-failure');
   });
+
+  it.each(['on-request', 'never'] as const)(
+    'sends an explicit approvalMode of %s unchanged',
+    async (approvalMode) => {
+      let lastArgs: string[] = [];
+      const lines = [JSON.stringify({ type: 'thread.started', thread_id: 'thread-explicit' })];
+      (childProc as any).__setSpawnMock((cmd: string, args: string[]) => {
+        lastArgs = args;
+        return makeMockSpawn(lines, 0)(cmd, args);
+      });
+
+      const model = new ExecLanguageModel({
+        id: 'gpt-5',
+        settings: { allowNpx: true, color: 'never', approvalMode },
+      });
+      await model.doGenerate({ prompt: [{ role: 'user', content: 'Hi' }] as any });
+
+      expect(lastArgs.filter((arg) => arg.startsWith('approval_policy='))).toEqual([
+        `approval_policy=${approvalMode}`,
+      ]);
+    },
+  );
 
   it('translates the deprecated approvalMode on-failure to on-request and warns once', async () => {
     let lastArgs: string[] = [];

@@ -81,7 +81,7 @@ import { codexExec } from 'ai-sdk-provider-codex-cli';
 const model = codexExec('gpt-6-astra', {
   allowNpx: true,
   skipGitRepoCheck: true,
-  approvalMode: 'on-request',
+  approvalMode: 'never',
   sandboxMode: 'workspace-write',
 });
 
@@ -175,7 +175,7 @@ console.log(object);
 - **Tool streaming support** - Monitor autonomous tool execution in real-time
 - **Native JSON Schema support** via `--output-schema` (exec) / the `outputSchema` turn parameter (app-server)
 - JSON object generation with Zod schemas (100-200 fewer tokens per request vs prompt engineering)
-- Safe defaults for non‑interactive automation (`on-request`, `workspace-write`, `--skip-git-repo-check`)
+- Safe defaults for non‑interactive automation (`never`, `workspace-write`, `--skip-git-repo-check`)
 - Fallback to `npx -y @openai/codex` when the local `@openai/codex` package can't be resolved (`allowNpx`)
 - Usage tracking from experimental JSON event format
 - **Fast mode / service tiers** - `serviceTier: 'fast'` (or any tier advertised by the model) in both providers, overridable per call
@@ -355,7 +355,7 @@ When OpenAI adds streaming support to `codex exec --experimental-json`, this pro
 - `addDirs`: Extra directories Codex may read/write (repeats `--add-dir`)
 - Autonomy/sandbox:
   - `dangerouslyBypassApprovalsAndSandbox` (bypass approvals and sandbox; dangerous)
-  - Otherwise the provider writes `-c approval_policy=...` and `-c sandbox_mode=...` for you; defaults to `on-request` and `workspace-write`. `approvalMode: 'on-failure'` is deprecated (Codex CLI 0.143 retired it) and is sent as `on-request`
+  - Otherwise the provider writes `-c approval_policy=...` and `-c sandbox_mode=...` for you; defaults to `never` and `workspace-write`, since nobody can answer a prompt in a headless run. Codex CLI >= 0.174 honors `approvalMode: 'on-request'` (older CLIs forced `never`): an automatic reviewer may then approve commands outside the sandbox. `approvalMode: 'on-failure'` is deprecated (Codex CLI 0.143 retired it) and is sent as `on-request`
   - `fullAuto` is deprecated: Codex CLI 0.147 removed `codex exec --full-auto`. The flag now defaults to `sandboxMode: 'workspace-write'` and `approvalMode: 'never'` (what `--full-auto` pinned); explicit `sandboxMode` / `approvalMode` win, and it still suppresses `dangerouslyBypassApprovalsAndSandbox`. To migrate, set both settings explicitly and drop the bypass flag if it was configured alongside
 - `skipGitRepoCheck`: on by default (pass `false` to keep Codex's git-repo check for CI/non‑repo safety)
 - `color`: `always` | `never` | `auto`

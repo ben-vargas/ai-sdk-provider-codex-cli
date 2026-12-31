@@ -13,7 +13,7 @@ const model = codexExec('gpt-6-sol', {
   reasoningEffort: 'medium',
   allowNpx: true,
   skipGitRepoCheck: true,
-  approvalMode: 'on-request',
+  approvalMode: 'never',
   sandboxMode: 'workspace-write',
   color: 'never',
 });

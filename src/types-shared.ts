@@ -29,12 +29,18 @@ export type CodexModelId =
   | (string & {});
 
 /**
- * Approval policy for exec mode (`-c approval_policy=...`).
+ * Approval policy for exec mode (`-c approval_policy=...`). Defaults to
+ * `'never'`: `codex exec` is non-interactive, so nobody can answer a prompt.
+ *
+ * Codex CLI >= 0.174 honors the value (older CLIs forced `never` unless an
+ * automatic approvals reviewer was configured). With `'on-request'`, Codex CLI
+ * >= 0.180 hands the approval requests of eligible OpenAI `workspace-write`
+ * sessions to an automatic reviewer, which can let a command run outside the
+ * sandbox and uses extra tokens. Everywhere else, `codex exec` rejects them.
  *
  * `'on-failure'` is deprecated: Codex CLI 0.143 retired it (the core config
  * keeps it only as an alias of `'on-request'`), so the provider translates it
- * to `'on-request'` and warns. Note that headless `codex exec` runs force
- * `never` internally unless an automatic approvals reviewer is configured.
+ * to `'on-request'` and warns.
  */
 export type ApprovalMode = 'untrusted' | 'on-failure' | 'on-request' | 'never';
 

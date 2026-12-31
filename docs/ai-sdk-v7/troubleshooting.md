@@ -50,11 +50,12 @@ Also check `codex --version`; upgrading the CLI (`npm i -g @openai/codex@latest`
 
 ## Sandbox / approval errors
 
-- Use safer defaults for non‑interactive runs:
-  - `approvalMode: 'on-request'`
+- Defaults for non‑interactive runs (exec):
+  - `approvalMode: 'never'`
   - `sandboxMode: 'workspace-write'`
-  - `skipGitRepoCheck: true` (exec)
-- For fully autonomous flows: `sandboxMode: 'workspace-write'` and `approvalMode: 'never'` (the deprecated `fullAuto: true` defaults to both since Codex CLI 0.147 removed `--full-auto`). Avoid `dangerouslyBypassApprovalsAndSandbox` unless the environment is already sandboxed.
+  - `skipGitRepoCheck: true`
+- Avoid `dangerouslyBypassApprovalsAndSandbox` unless the environment is already sandboxed.
+- Exec commands end as `failed` without an exit code: Codex CLI >= 0.174 honors `approvalMode: 'on-request'`, and `codex exec` rejects approval requests that have no automatic reviewer. Use `'never'` with a wider `sandboxMode` or `addDirs`, or the app-server provider with `serverRequests` handlers.
 - App-server: Codex-native approval requests (commands, file changes, skills, MCP elicitations) need a `serverRequests` handler or `autoApprove: true`; otherwise the provider answers with its default policy and your turn may be blocked from doing what you expected.
 
 ## Streaming emits only a final chunk

@@ -73,7 +73,7 @@ import { z } from 'zod';
 const model = codexExec('gpt-6-astra', {
   allowNpx: true,
   skipGitRepoCheck: true,
-  approvalMode: 'on-request',
+  approvalMode: 'never',
   sandboxMode: 'workspace-write',
 });
 
@@ -216,13 +216,14 @@ const { text } = await generateText({
 The provider applies safe defaults for non‑interactive execution. You can override them per call via provider settings:
 
 - `dangerouslyBypassApprovalsAndSandbox: true` → `--dangerously-bypass-approvals-and-sandbox` (exec)
-- Otherwise, the exec provider writes config overrides: `-c approval_policy=...` and `-c sandbox_mode=...` (defaults `on-request` / `workspace-write`); the app-server provider passes `approvalPolicy` / `sandboxPolicy` on the thread.
+- Otherwise, the exec provider writes config overrides: `-c approval_policy=...` and `-c sandbox_mode=...` (defaults `never` / `workspace-write`); the app-server provider passes `approvalPolicy` / `sandboxPolicy` on the thread.
 - `fullAuto: true` (exec) is deprecated: Codex CLI 0.147 removed `--full-auto`, so it now defaults to `sandboxMode: 'workspace-write'` plus `approvalMode: 'never'` (explicit settings win; it still suppresses `dangerouslyBypassApprovalsAndSandbox`).
 - `'on-failure'` (exec `approvalMode` / app-server `approvalPolicy`) is deprecated: Codex CLI 0.143 retired it (the app-server rejects it), so the provider sends `'on-request'` instead and warns.
+- `approvalMode: 'on-request'` (exec): Codex CLI >= 0.174 honors it (older CLIs forced `never`). On eligible OpenAI sessions an automatic reviewer then answers the approval requests and may let commands run outside the sandbox; otherwise `codex exec` rejects them. See [configuration.md](./configuration.md#exec-provider-settings-codexexec).
 
 Recommended defaults for CI/local automation:
 
-- `approvalMode: 'on-request'`
+- `approvalMode: 'never'`
 - `sandboxMode: 'workspace-write'`
 - `skipGitRepoCheck: true` (exec)
 

@@ -505,7 +505,7 @@ describe('CodexCliLanguageModel', () => {
     expect(lastArgs).toContain('approval_policy=never');
   });
 
-  it('defaults to approval_policy=on-request and sandbox_mode=workspace-write', async () => {
+  it('defaults to approval_policy=never and sandbox_mode=workspace-write', async () => {
     let lastArgs: string[] = [];
     const lines = [
       JSON.stringify({ type: 'thread.started', thread_id: 'thread-defaults' }),
@@ -525,9 +525,11 @@ describe('CodexCliLanguageModel', () => {
     });
     await model.doGenerate({ prompt: [{ role: 'user', content: 'Hi' }] as any });
 
-    expect(lastArgs).toContain('approval_policy=on-request');
+    // Codex CLI >= 0.174 honors the policy it is given; older CLIs forced `never`.
+    expect(lastArgs.filter((arg) => arg.startsWith('approval_policy='))).toEqual([
+      'approval_policy=never',
+    ]);
     expect(lastArgs).toContain('sandbox_mode=workspace-write');
-    expect(lastArgs.join(' ')).not.toContain('approval_policy=on-failure');
   });
 
   it('translates the deprecated approvalMode on-failure to on-request and warns once', async () => {

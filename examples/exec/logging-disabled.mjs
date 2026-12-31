@@ -40,7 +40,7 @@ async function main() {
         reasoningEffort: 'medium',
         allowNpx: true,
         skipGitRepoCheck: true,
-        approvalMode: 'on-request',
+        approvalMode: 'never',
         sandboxMode: 'workspace-write',
         logger: false, // Disable all logging
       }),

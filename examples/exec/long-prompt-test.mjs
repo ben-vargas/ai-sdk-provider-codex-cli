@@ -84,7 +84,7 @@ async function main() {
   const codex = createCodexExec({
     defaultSettings: {
       cwd: process.cwd(),
-      approvalMode: 'on-request',
+      approvalMode: 'never',
       sandboxMode: 'read-only',
       verbose: true,
     },

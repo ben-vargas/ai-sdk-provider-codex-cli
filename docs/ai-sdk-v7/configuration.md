@@ -17,7 +17,10 @@ Model IDs are discovered, not hard-coded: use `listModels()` / `provider.listMod
 - `skipGitRepoCheck` (boolean): When true, passes `--skip-git-repo-check`.
 - `fullAuto` (boolean, **deprecated**): Codex CLI 0.147 removed `codex exec --full-auto`. The flag now defaults the emitted sandbox to `workspace-write` (`-c sandbox_mode=workspace-write`) and the approval policy to `never` (`-c approval_policy=never`, what `--full-auto` pinned even with `approvals_reviewer = "auto_review"`). Explicit `sandboxMode` / `approvalMode` (including provider `defaultSettings`) win, a later `configOverrides.approval_policy` can replace the emitted policy, and `fullAuto` still suppresses `dangerouslyBypassApprovalsAndSandbox`. To migrate, set `sandboxMode: 'workspace-write'` and `approvalMode: 'never'` and drop the bypass flag if it was configured alongside.
 - `dangerouslyBypassApprovalsAndSandbox` (boolean): Maps to `--dangerously-bypass-approvals-and-sandbox`.
-- `approvalMode` ('untrusted' | 'on-request' | 'never'; `'on-failure'` deprecated): Applied via `-c approval_policy=...` (default `on-request`). `'on-failure'` was retired by Codex CLI 0.143 and is translated to `'on-request'` with a warning. Note that headless `codex exec` runs force `never` internally unless an automatic approvals reviewer is configured.
+- `approvalMode` ('untrusted' | 'on-request' | 'never'; `'on-failure'` deprecated): Applied via `-c approval_policy=...` (default `never`, because nobody can answer a prompt in a headless run). `'on-failure'` was retired by Codex CLI 0.143 and is translated to `'on-request'` with a warning.
+  - Codex CLI >= 0.174 honors the value you set; older CLIs forced `never` unless an automatic approvals reviewer was configured.
+  - With `'on-request'`, Codex CLI >= 0.180 sends the approval requests of eligible sessions (OpenAI provider, `workspace-write`) to an automatic reviewer. It can let a command run outside the sandbox, and it uses extra tokens. Set `configOverrides: { approvals_reviewer: 'user' }` to opt out.
+  - In every other case `codex exec` rejects the requests, and the command fails.
 - `sandboxMode` ('read-only' | 'workspace-write' | 'danger-full-access'): Applied via `-c sandbox_mode=...`.
 - `outputLastMessageFile` (string): File path to write the last agent message. If omitted, a temp file is created.
 - `env` (Record<string,string>): Extra env vars for the child process (e.g., `OPENAI_API_KEY`).
@@ -311,11 +314,10 @@ await generateText({
 ## Defaults & Recommendations
 
 - Non‑interactive defaults (exec):
-  - `approvalMode: 'on-request'`
+  - `approvalMode: 'never'`
   - `sandboxMode: 'workspace-write'`
   - `skipGitRepoCheck: true`
-- For strict automation in controlled environments:
-  - `sandboxMode: 'workspace-write'` + `approvalMode: 'never'` (what the deprecated `fullAuto: true` now defaults to) OR `dangerouslyBypassApprovalsAndSandbox: true` (be careful!)
+- In environments that are already sandboxed, `dangerouslyBypassApprovalsAndSandbox: true` skips the Codex sandbox too (be careful!)
 - App-server: set `minCodexVersion` to the Codex CLI version you validated against, and always `await provider.close()`.
 
 ## JSON Mode

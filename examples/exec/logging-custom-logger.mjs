@@ -51,7 +51,7 @@ async function main() {
         reasoningEffort: 'medium',
         allowNpx: true,
         skipGitRepoCheck: true,
-        approvalMode: 'on-request',
+        approvalMode: 'never',
         sandboxMode: 'workspace-write',
         verbose: true, // Enable verbose logging to see debug/info
         logger: customLogger, // Use our custom logger
