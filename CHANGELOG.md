@@ -9,6 +9,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- Merged to main but not yet published. Fold into the next release's entry and choose the version bump accordingly. -->
 
+## [2.5.0] - 2026-12-31
+
+### Changed
+
+- Raise the validated Codex CLI baseline to 0.180.x (#55): the optional `@openai/codex` dependency moves from `^0.156.1` to `^0.180.0`, and the app-server default `minCodexVersion` (`DEFAULT_MIN_CODEX_VERSION`) from `0.156.0` to `0.180.0` (set `minCodexVersion` explicitly to accept older CLIs). This also unblocks `gpt-6.2-sol` and `gpt-6.3-astra`, the new default model, which the backend rejects for the previously bundled 0.156.1 ("The 'gpt-6.2-sol' model is not supported when using Codex with a ChatGPT account").
+- The exec provider's default `approvalMode` is now `'never'` (previously `'on-request'`) (#55). Codex CLI < 0.174 forced `never` on headless runs, so the old default had no effect. Newer CLIs honor it, and 0.180 would let an automatic reviewer approve commands outside the sandbox on eligible sessions (OpenAI provider, `workspace-write`). Set `approvalMode: 'on-request'` to opt in to that, also if you relied on `approvals_reviewer = "auto_review"` in `config.toml`.
+- The app-server provider sends `approvalsReviewer: 'user'` on `thread/start` and `thread/resume`, so approval requests keep reaching your `serverRequests` handlers / `autoApprove` (#55). Codex CLI 0.180 would otherwise hand them to its automatic reviewer on eligible sessions, even with no approval setting at all in a trusted project. The default takes precedence over `approvals_reviewer` in `config.toml`; opt in to automatic review with the new `approvalsReviewer` setting or `configOverrides.approvals_reviewer`.
+- Examples use `gpt-6.2-sol` (previously `gpt-6-sol`, now a legacy model in the Codex catalog) and set `minCodexVersion: '0.180.0'`; docs use `gpt-6.3-astra` as the placeholder model. The integration smoke-test default model is `gpt-6.2-sol`, and `CodexModelId` gains `gpt-6.3-astra`, `gpt-6.2-sol`, `gpt-6.2-astra`, `gpt-6.1-sol` and `gpt-6.1-terra`.
+
+Two Codex changes can affect exec calls after the upgrade:
+
+- Codex CLI >= 0.175 only accepts a fixed list of existing config keys in `-c`, so an unlisted key in `configOverrides` fails the call with `unknown configuration field`. Remove retired keys such as `experimental_resume`, which our docs used to suggest.
+- Codex CLI >= 0.169 ignores a project's `.codex/config.toml`, including its MCP servers, until the project is trusted. Servers passed through `mcpServers` are not affected (see [troubleshooting](docs/ai-sdk-v7/troubleshooting.md#project-config-or-mcp-servers-are-ignored-in-exec-mode)).
+
+### Added
+
+- `approvalsReviewer` app-server setting (`'user'` by default, or `'auto_review'`), for `defaultSettings` and individual models. An explicit value is also sent on every `turn/start`, including session `injectMessage()` turns. There is no per-call override because Codex would keep it for the thread's later turns. The `AppServerApprovalsReviewer` type is exported, and the vendored `ThreadStartParams`, `ThreadResumeParams`, `TurnStartParams` and `ThreadStartResponse` types gain the field.
+- Reasoning effort `'persistent'` (advertised by `gpt-6.3-astra`) is accepted by `reasoningEffort` (exec) and `effort` (app-server), including per call, and listed in `CODEX_REASONING_EFFORTS`. It gives a single turn a time budget of up to 24 hours; pass an `abortSignal` to cap it.
+- `CodexErrorInfo` and its validator list the error codes added since Codex 0.156: `apiKeySpendLimitExceeded`, `projectSpendLimitExceeded`, `organizationSpendLimitExceeded`, `gatewaySpendLimitExceeded`, `flexUnavailable`, `modelNotFound`, `policyCapacityUnavailable`, `inferenceHookDenied`, `bioPolicy` and `tooManyDenials`. They were already accepted through the string catch-all.
+- Protocol compatibility fixtures captured from a real Codex 0.180.0 app-server turn on `gpt-6.2-sol`.
+
+### Fixed
+
+- `reasoningSummaryFormat` and `rmcpClient: true` no longer fail every exec call on Codex CLI >= 0.175 (`Error: unknown configuration field ... for -c/--config`) (#55). Codex had already dropped the `model_reasoning_summary_format` and `features.rmcp_client` keys behind them and used to ignore them; the exec provider no longer sends either key. The app-server provider also stops sending `features.rmcp_client`, which Codex ignored with a config warning.
+- Exec `usage` covers the whole run when a goal is active (#55). Codex CLI >= 0.178 keeps `codex exec` running until the goal ends and reports each turn separately; the provider kept only the last turn and undercounted the rest.
+
+### Deprecated
+
+- `reasoningSummaryFormat` (exec) and `rmcpClient` (both providers) have no effect anymore. They are still accepted, and warn from `validateExecSettings` / `validateAppServerSettings` and once per model instance at call time.
+
 ## [2.4.0] - 2026-11-01
 
 ### Added
