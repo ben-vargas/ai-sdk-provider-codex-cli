@@ -54,6 +54,20 @@ describe('validateSettings', () => {
     }
   });
 
+  it('warns that reasoningSummaryFormat and rmcpClient are deprecated and ignored', () => {
+    const exec = validateSettings({ reasoningSummaryFormat: 'none', rmcpClient: false });
+    expect(exec.valid).toBe(true);
+    expect(exec.warnings.some((w) => /reasoningSummaryFormat is deprecated/.test(w))).toBe(true);
+    expect(exec.warnings.some((w) => /rmcpClient is deprecated/.test(w))).toBe(true);
+
+    const appServer = validateAppServerSettings({ rmcpClient: true });
+    expect(appServer.valid).toBe(true);
+    expect(appServer.warnings.some((w) => /rmcpClient is deprecated/.test(w))).toBe(true);
+
+    expect(validateSettings({}).warnings).toEqual([]);
+    expect(validateAppServerSettings({}).warnings).toEqual([]);
+  });
+
   it('rejects invalid reasoningSummary value "none"', () => {
     const res = validateSettings({ reasoningEffort: 'high', reasoningSummary: 'none' });
     expect(res.valid).toBe(false);

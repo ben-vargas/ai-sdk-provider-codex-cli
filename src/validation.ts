@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { CodexAppServerSettings, CodexExecSettings } from './types.js';
 import { isValidConfigOverrideKey, isValidMcpServerName } from './config-key-utils.js';
-import { isDeprecatedApprovalPolicyAlias } from './shared-utils.js';
+import { IGNORED_SETTING_WARNINGS, isDeprecatedApprovalPolicyAlias } from './shared-utils.js';
 import { CODEX_REASONING_EFFORTS } from './types-shared.js';
 
 const loggerFunctionSchema = z.object({
@@ -372,6 +372,12 @@ export function validateExecSettings(settings: unknown): {
       `approvalMode '${s.approvalMode}' is deprecated (retired by Codex CLI 0.143); it is sent as 'on-request'.`,
     );
   }
+  if (s.reasoningSummaryFormat !== undefined) {
+    warnings.push(IGNORED_SETTING_WARNINGS.reasoningSummaryFormat);
+  }
+  if (s.rmcpClient !== undefined) {
+    warnings.push(IGNORED_SETTING_WARNINGS.rmcpClient);
+  }
 
   return { valid: true, warnings, errors: [] };
 }
@@ -407,6 +413,9 @@ export function validateAppServerSettings(settings: unknown): {
     warnings.push(
       'approvalPolicy { reject } is deprecated (removed from the Codex app-server protocol); it is translated to the equivalent { granular } policy.',
     );
+  }
+  if (s.rmcpClient !== undefined) {
+    warnings.push(IGNORED_SETTING_WARNINGS.rmcpClient);
   }
   if (s.threadMode === 'persistent' && s.resume) {
     warnings.push(

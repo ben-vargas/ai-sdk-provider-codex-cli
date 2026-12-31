@@ -44,6 +44,7 @@ import {
 } from './config-key-utils.js';
 import {
   createEmptyCodexUsage,
+  IGNORED_SETTING_WARNINGS,
   isDeprecatedApprovalPolicyAlias,
   isPlainObject,
   mapCodexCliFinishReason,
@@ -295,8 +296,11 @@ export class ExecLanguageModel implements LanguageModelV4 {
     if (settings.reasoningSummary) {
       args.push('-c', `model_reasoning_summary=${settings.reasoningSummary}`);
     }
-    if (settings.reasoningSummaryFormat) {
-      args.push('-c', `model_reasoning_summary_format=${settings.reasoningSummaryFormat}`);
+    if (settings.reasoningSummaryFormat !== undefined) {
+      this.warnDeprecatedOnce(
+        'reasoningSummaryFormat',
+        IGNORED_SETTING_WARNINGS.reasoningSummaryFormat,
+      );
     }
     if (settings.modelVerbosity) {
       args.push('-c', `model_verbosity=${settings.modelVerbosity}`);
@@ -438,8 +442,8 @@ export class ExecLanguageModel implements LanguageModelV4 {
     args: string[],
     settings: CodexExecSettings,
   ): Record<string, string> | undefined {
-    if (settings.rmcpClient) {
-      this.addConfigOverride(args, 'features.rmcp_client', true);
+    if (settings.rmcpClient !== undefined) {
+      this.warnDeprecatedOnce('rmcpClient', IGNORED_SETTING_WARNINGS.rmcpClient);
     }
 
     if (!settings.mcpServers) return undefined;

@@ -23,7 +23,7 @@ Model IDs are discovered, not hard-coded: use `listModels()` / `provider.listMod
 - `env` (Record<string,string>): Extra env vars for the child process (e.g., `OPENAI_API_KEY`).
 - `verbose` (boolean): Enable verbose logging mode. When `true`, enables `debug` and `info` log levels. When `false` (default), only `warn` and `error` are logged.
 - `logger` (Logger | false): Custom logger object or `false` to disable logging entirely. Logger must implement four methods: `debug`, `info`, `warn`, and `error`. Default uses `console.*` methods.
-- `rmcpClient` (boolean): Enable the RMCP client so HTTP-based MCP servers can be reached (`-c features.rmcp_client=true`). Current Codex CLIs (0.153.x and newer) use the RMCP client unconditionally and no longer list this feature flag, so the override is a harmless no-op there; it is kept for older CLIs.
+- `rmcpClient` (boolean, **deprecated**): Ignored. Codex uses the RMCP client for HTTP MCP servers unconditionally and dropped the `features.rmcp_client` flag; Codex CLI >= 0.175 aborts when it receives the key, so the provider no longer sends it.
 - `mcpServers` (Record<string, McpServerConfig>): Define MCP servers (stdio or HTTP). Keys are server names; values follow the shapes below.
 
 ### Reasoning & Verbosity
@@ -35,7 +35,7 @@ Model IDs are discovered, not hard-coded: use `listModels()` / `provider.listMod
   - `'max'` and `'ultra'` were added by Codex CLI 0.149 and are exposed by the `gpt-6-astra` / `gpt-5.6` families (`listModels()` reports `supportedReasoningEfforts` per model). They are not part of the AI SDK v7 top-level `reasoning` union, so set them via `reasoningEffort` / `effort`.
   - The AI SDK v7 top-level `reasoning` call option maps onto this setting — see [Reasoning Precedence](#reasoning-precedence).
 - **`reasoningSummary`** ('auto' | 'detailed'): Controls reasoning summary detail level. **Note:** Despite API error messages claiming 'concise' and 'none' are valid, they are rejected with 400 errors. Only 'auto' and 'detailed' work. Maps to `-c model_reasoning_summary=<value>`.
-- **`reasoningSummaryFormat`** ('none' | 'experimental'): Controls reasoning summary format (experimental). Maps to `-c model_reasoning_summary_format=<value>`.
+- **`reasoningSummaryFormat`** (**deprecated**): Ignored. Codex dropped `model_reasoning_summary_format`, and Codex CLI >= 0.175 aborts when it receives the key, so the provider no longer sends it.
 - **`modelVerbosity`** ('low' | 'medium' | 'high'): Controls output length/detail for models that support `model_verbosity`; Codex-specific slugs ignore it (the CLI disables verbosity for those model families). Maps to `-c model_verbosity=<value>`.
 
 ### Service Tier (Fast Mode)
@@ -54,7 +54,6 @@ Model IDs are discovered, not hard-coded: use `listModels()` / `provider.listMod
 
 ### MCP Servers
 
-- **`rmcpClient`** (boolean): Enables the RMCP client for HTTP-based MCP servers. Maps to `-c features.rmcp_client=true`.
 - **`mcpServers`** (Record<string, McpServerConfig>): Define MCP servers by name.
   - Common fields: `enabled?`, `startupTimeoutSec?`, `toolTimeoutSec?`, `enabledTools?`, `disabledTools?`.
   - **Stdio servers** (`transport: 'stdio'`): `command` (required), `args?`, `env?`, `cwd?`.
@@ -71,7 +70,6 @@ Example:
 
 ```ts
 const model = codexExec('gpt-6-astra', {
-  rmcpClient: true,
   mcpServers: {
     // Stdio MCP
     repo: {
@@ -81,7 +79,7 @@ const model = codexExec('gpt-6-astra', {
       env: { API_KEY: process.env.REPO_KEY ?? '' },
       enabledTools: ['list', 'read'],
     },
-    // HTTP/RMCP
+    // HTTP
     docs: {
       transport: 'http',
       url: 'https://mcp.internal/api',
@@ -96,13 +94,15 @@ The app-server provider additionally accepts in-process SDK MCP servers created 
 
 ### Generic Config Overrides
 
-- **`configOverrides`** (Record<string, string | number | boolean | object>): Generic Codex CLI config overrides. Allows setting any config value without updating the provider. Each entry maps to `-c <key>=<value>`.
+- **`configOverrides`** (Record<string, string | number | boolean | object>): Generic Codex CLI config overrides, for config values without a dedicated setting. Each entry maps to `-c <key>=<value>`.
+  - Codex CLI >= 0.175 only accepts a fixed list of existing config keys in `-c` and exits with `unknown configuration field` for anything else, so one unlisted key fails every exec call. Remove retired keys such as `experimental_resume`; keys newer than that list belong in `~/.codex/config.toml` or a `profile`.
+  - The app-server provider sends the overrides in the `thread/start` / `thread/resume` `config` object, where Codex ignores unknown keys with a warning.
 
 Examples (nested objects are flattened to dotted keys):
 
 ```ts
 const overrides = {
-  experimental_resume: '/tmp/session.jsonl', // string
+  web_search: 'live', // string
   hide_agent_reasoning: true, // boolean
   model_context_window: 200000, // number
   sandbox_workspace_write: { network_access: true }, // object → -c sandbox_workspace_write.network_access=true
@@ -124,13 +124,11 @@ Use AI SDK `providerOptions` to override Codex parameters for a single request w
 
 - `reasoningEffort` → `model_reasoning_effort`
 - `reasoningSummary` → `model_reasoning_summary`
-- `reasoningSummaryFormat` → `model_reasoning_summary_format`
 - `textVerbosity` → `model_verbosity` (AI SDK naming; mirrors constructor `modelVerbosity`)
 - `serviceTier` → `service_tier` (overrides constructor `serviceTier`; see [Service Tier (Fast Mode)](#service-tier-fast-mode))
 - `addDirs` → appends `--add-dir` entries (merged with constructor `addDirs`)
 - `configOverrides` → merged with constructor-level overrides (per-call values win on key conflicts)
 - `mcpServers` → merged with constructor-level MCP servers (per-call values override per server)
-- `rmcpClient` → overrides constructor `rmcpClient`
 
 ```ts
 import { generateText } from 'ai';
@@ -176,7 +174,7 @@ await generateText({
 
 - `reasoningEffort` → `-c model_reasoning_effort=<value>`
 - `reasoningSummary` → `-c model_reasoning_summary=<value>`
-- `reasoningSummaryFormat` → `-c model_reasoning_summary_format=<value>`
+- `reasoningSummaryFormat` (deprecated) → ignored
 - `modelVerbosity` → `-c model_verbosity=<value>`
 - `serviceTier` → `-c service_tier="<value>"` (emitted before `configOverrides`)
 - `profile` → `--profile <name>`
@@ -186,7 +184,7 @@ await generateText({
 
 #### MCP
 
-- `rmcpClient` → `-c features.rmcp_client=true`
+- `rmcpClient` (deprecated) → ignored
 - `mcpServers` → `-c mcp_servers.<name>.<field>=<value>` for each field (e.g., `command`, `args`, `env.KEY`, `url`, `bearer_token_env_var`, `http_headers.Header-Name`).
 
 ## App-Server Settings
@@ -217,8 +215,8 @@ await generateText({
 **MCP & config**
 
 - `mcpServers` (Record<string, McpServerConfig | SdkMcpServer>): Stdio/HTTP MCP servers, or in-process SDK MCP servers from `createSdkMcpServer()`.
-- `rmcpClient` (boolean): Enable HTTP-based MCP clients.
-- `configOverrides`: Same shape and serialization as exec mode.
+- `rmcpClient` (boolean, **deprecated**): Ignored; HTTP MCP servers work without it.
+- `configOverrides`: Same shape as exec mode, sent in the `thread/start` / `thread/resume` `config` object.
 
 **Sessions & streaming**
 

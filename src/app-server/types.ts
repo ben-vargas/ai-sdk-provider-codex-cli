@@ -250,6 +250,10 @@ export interface CodexAppServerSettings {
   developerInstructions?: string;
 
   mcpServers?: Record<string, AppServerMcpServerConfig>;
+  /**
+   * @deprecated Ignored: Codex always uses the RMCP client for HTTP MCP servers
+   * and has no `features.rmcp_client` flag anymore.
+   */
   rmcpClient?: boolean;
   configOverrides?: Record<string, CodexConfigOverrideValue>;
 
@@ -300,6 +304,10 @@ export interface CodexAppServerProviderOptions {
   developerInstructions?: string;
 
   mcpServers?: Record<string, AppServerMcpServerConfig>;
+  /**
+   * @deprecated Ignored: Codex always uses the RMCP client for HTTP MCP servers
+   * and has no `features.rmcp_client` flag anymore.
+   */
   rmcpClient?: boolean;
   configOverrides?: Record<string, CodexConfigOverrideValue>;
 

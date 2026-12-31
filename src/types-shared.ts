@@ -145,11 +145,19 @@ export interface CodexSharedSettings {
   logger?: Logger | false;
   reasoningEffort?: ReasoningEffort;
   reasoningSummary?: ReasoningSummary;
+  /**
+   * @deprecated Ignored: Codex has no `model_reasoning_summary_format` setting
+   * anymore, and Codex CLI >= 0.175 rejects the key.
+   */
   reasoningSummaryFormat?: ReasoningSummaryFormat;
   modelVerbosity?: ModelVerbosity;
   /** Codex service tier ("fast mode"); exec emits `-c service_tier=<tier>`. */
   serviceTier?: ServiceTier;
   mcpServers?: Record<string, McpServerConfig>;
+  /**
+   * @deprecated Ignored: Codex always uses the RMCP client for HTTP MCP servers
+   * and has no `features.rmcp_client` flag anymore.
+   */
   rmcpClient?: boolean;
   configOverrides?: Record<string, CodexConfigOverrideValue>;
 }
@@ -157,10 +165,18 @@ export interface CodexSharedSettings {
 export interface CodexSharedProviderOptions {
   reasoningEffort?: ReasoningEffort;
   reasoningSummary?: ReasoningSummary;
+  /**
+   * @deprecated Ignored: Codex has no `model_reasoning_summary_format` setting
+   * anymore, and Codex CLI >= 0.175 rejects the key.
+   */
   reasoningSummaryFormat?: ReasoningSummaryFormat;
   textVerbosity?: ModelVerbosity;
   serviceTier?: ServiceTier;
   mcpServers?: Record<string, McpServerConfig>;
+  /**
+   * @deprecated Ignored: Codex always uses the RMCP client for HTTP MCP servers
+   * and has no `features.rmcp_client` flag anymore.
+   */
   rmcpClient?: boolean;
   configOverrides?: Record<string, CodexConfigOverrideValue>;
 }

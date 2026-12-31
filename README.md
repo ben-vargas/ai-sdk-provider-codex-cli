@@ -414,7 +414,6 @@ const model = codexExec('gpt-6-astra', {
   // Reasoning & verbosity
   reasoningEffort: 'medium', // none | minimal | low | medium | high | xhigh | max | ultra (max/ultra need Codex CLI >= 0.149; check listModels().supportedReasoningEfforts)
   reasoningSummary: 'auto', // auto | detailed (Note: 'concise' and 'none' are rejected by API)
-  reasoningSummaryFormat: 'none', // none | experimental
   modelVerbosity: 'high', // low | medium | high
 
   // Speed (fast mode)
@@ -425,8 +424,7 @@ const model = codexExec('gpt-6-astra', {
   oss: false, // adds --oss when true
   webSearch: true, // maps to -c tools.web_search=true
 
-  // MCP servers (stdio + HTTP/RMCP)
-  rmcpClient: true, // enables HTTP-based MCP clients (features.rmcp_client=true)
+  // MCP servers (stdio + HTTP)
   mcpServers: {
     local: {
       transport: 'stdio',
@@ -444,7 +442,7 @@ const model = codexExec('gpt-6-astra', {
 
   // Generic overrides (maps to -c key=value)
   configOverrides: {
-    experimental_resume: '/tmp/session.jsonl',
+    hide_agent_reasoning: true,
     sandbox_workspace_write: { network_access: true },
   },
 });
@@ -453,6 +451,8 @@ const model = codexExec('gpt-6-astra', {
 Nested override objects are flattened to dotted keys (e.g., the example above emits
 `-c sandbox_workspace_write.network_access=true`). Arrays are serialized to JSON strings.
 MCP server env/header objects flatten the same way (e.g., `mcp_servers.docs.http_headers.x-tenant=acme`).
+
+Codex CLI >= 0.175 only accepts a fixed list of existing keys in `-c` and exits with `unknown configuration field` for anything else, so an unlisted key in `configOverrides` fails every exec call. Keys newer than that list belong in `~/.codex/config.toml` or a `profile`. The app-server provider sends `configOverrides` over JSON-RPC, where Codex ignores unknown keys with a warning.
 
 ### Fast mode (service tier)
 
@@ -499,7 +499,6 @@ const response = await generateText({
       reasoningSummary: 'detailed',
       textVerbosity: 'high', // AI SDK naming; maps to model_verbosity
       serviceTier: 'default', // standard speed for this call (fast | ultrafast | default | catalog tier id)
-      rmcpClient: true,
       mcpServers: {
         scratch: {
           transport: 'stdio',
@@ -508,7 +507,7 @@ const response = await generateText({
         },
       },
       configOverrides: {
-        experimental_resume: '/tmp/resume.jsonl',
+        hide_agent_reasoning: true,
       },
     },
   },

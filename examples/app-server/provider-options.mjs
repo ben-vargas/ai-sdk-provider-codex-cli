@@ -39,7 +39,7 @@ try {
 
     console.log('\n=== Custom Config Overrides per Call ===');
     const configOverrides = {
-      experimental_resume: 'provider-options.jsonl',
+      hide_agent_reasoning: true,
       'sandbox_workspace_write.network_access': true,
     };
     console.log('Per-call option:', JSON.stringify({ configOverrides }));

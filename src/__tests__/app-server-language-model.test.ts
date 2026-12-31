@@ -686,6 +686,35 @@ describe('AppServerLanguageModel', () => {
     expect(turnStart.sandboxPolicy).toEqual({ type: 'dangerFullAccess' });
   });
 
+  it('ignores the deprecated rmcpClient setting instead of sending features.rmcp_client', async () => {
+    const client = new FakeClient();
+    const warn = vi.fn();
+    const model = new AppServerLanguageModel({
+      id: 'gpt-5.3-codex',
+      client: client as never,
+      settings: {
+        rmcpClient: true,
+        configOverrides: { hide_agent_reasoning: true },
+        logger: { debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() },
+      },
+    });
+
+    await model.doGenerate({ prompt: [{ role: 'user', content: 'one' }] as never });
+    await model.doGenerate({
+      prompt: [{ role: 'user', content: 'two' }] as never,
+      providerOptions: { 'codex-app-server': { rmcpClient: false } },
+    });
+
+    expect(client.threadStartCalls).toHaveLength(2);
+    for (const call of client.threadStartCalls) {
+      expect((call as { config?: unknown }).config).toEqual({ hide_agent_reasoning: true });
+    }
+    const deprecationWarnings = warn.mock.calls.filter((call) =>
+      String(call[0]).includes('rmcpClient is deprecated'),
+    );
+    expect(deprecationWarnings).toHaveLength(1);
+  });
+
   describe('approval policy mapping (codex >= 0.144 wire format)', () => {
     function createLogger() {
       return { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };

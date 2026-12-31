@@ -26,6 +26,7 @@ import {
 import { cleanupTempImages, type ImageData, writeImageToTempFile } from '../image-utils.js';
 import {
   createEmptyCodexUsage,
+  IGNORED_SETTING_WARNINGS,
   isDeprecatedApprovalPolicyAlias,
   mapUnsupportedSettingsWarnings,
   mcpServersToConfigOverrides,
@@ -408,9 +409,12 @@ export class AppServerLanguageModel implements LanguageModelV4 {
       throw error;
     }
 
+    if (settings.rmcpClient !== undefined) {
+      this.warnDeprecatedOnce('rmcpClient', IGNORED_SETTING_WARNINGS.rmcpClient);
+    }
+
     const mcpOverrides = mcpServersToConfigOverrides(
       Object.keys(resolvedMcpServers).length > 0 ? resolvedMcpServers : undefined,
-      settings.rmcpClient,
     );
 
     const configOverrides = {

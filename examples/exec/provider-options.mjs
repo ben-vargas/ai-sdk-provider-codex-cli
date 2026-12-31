@@ -43,7 +43,7 @@ async function main() {
     providerOptions: {
       'codex-cli': {
         configOverrides: {
-          experimental_resume: 'provider-options.jsonl',
+          hide_agent_reasoning: true,
           'sandbox_workspace_write.network_access': true,
         },
       },
