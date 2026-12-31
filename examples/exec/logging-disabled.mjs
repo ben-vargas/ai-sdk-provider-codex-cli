@@ -36,11 +36,11 @@ async function main() {
   try {
     // Disable all logging
     const result = streamText({
-      model: codexExec('gpt-6-sol', {
+      model: codexExec('gpt-6.2-sol', {
         reasoningEffort: 'medium',
         allowNpx: true,
         skipGitRepoCheck: true,
-        approvalMode: 'on-request',
+        approvalMode: 'never',
         sandboxMode: 'workspace-write',
         logger: false, // Disable all logging
       }),

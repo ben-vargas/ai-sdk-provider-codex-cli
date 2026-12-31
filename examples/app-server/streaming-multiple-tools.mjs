@@ -7,14 +7,14 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 
 const appServer = createCodexAppServer({
   defaultSettings: {
-    minCodexVersion: '0.156.0',
+    minCodexVersion: '0.180.0',
     idleTimeoutMs: 30000,
     cwd: __dirname,
   },
 });
 
 try {
-  const model = appServer('gpt-6-sol', {
+  const model = appServer('gpt-6.2-sol', {
     effort: 'medium',
     approvalPolicy: 'never',
     sandboxPolicy: { type: 'readOnly' },

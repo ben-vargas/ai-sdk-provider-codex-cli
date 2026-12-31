@@ -1,0 +1,49 @@
+{
+  "method": "thread/started",
+  "params": {
+    "thread": {
+      "id": "01990000-0000-7000-8000-000000000031",
+      "environments": [
+        {
+          "environmentId": "local",
+          "cwd": "/tmp/project",
+          "runtimeWorkspaceRoots": ["/tmp/project"]
+        }
+      ],
+      "extra": null,
+      "sessionId": "01990000-0000-7000-8000-000000000031",
+      "forkedFromId": null,
+      "attachedToThreadId": null,
+      "parentThreadId": null,
+      "preview": "",
+      "ephemeral": true,
+      "section": null,
+      "sectionEnteredAt": null,
+      "projectId": null,
+      "historyMode": "paginated",
+      "modelProvider": "openai",
+      "model": "gpt-6.2-sol",
+      "reasoningEffort": null,
+      "createdAt": 1798742214,
+      "updatedAt": 1798742214,
+      "recencyAt": 1798742214,
+      "status": {
+        "type": "idle"
+      },
+      "path": null,
+      "cwd": "/tmp/project",
+      "cliVersion": "0.180.0",
+      "originator": "ai-sdk-provider-codex-cli",
+      "source": "vscode",
+      "canAcceptDirectInput": true,
+      "threadSource": null,
+      "agentNickname": null,
+      "agentRole": null,
+      "gitInfo": null,
+      "name": null,
+      "daybreakEnabled": null,
+      "daybreakProgramPropagationEnrolled": false,
+      "turns": []
+    }
+  }
+}

@@ -76,6 +76,15 @@ export type AppServerApprovalPolicy =
   | 'on-failure'
   | AppServerApprovalReject;
 
+/**
+ * Who reviews Codex approval requests.
+ *
+ * - `'user'`: this client, through `serverRequests` handlers or `autoApprove`.
+ * - `'auto_review'`: a Codex reviewer model approves or denies them instead,
+ *   which can let commands run outside the sandbox and uses extra tokens.
+ */
+export type AppServerApprovalsReviewer = 'user' | 'auto_review';
+
 export type AppServerSandboxPolicy =
   | 'read-only'
   | 'workspace-write'
@@ -245,11 +254,25 @@ export interface CodexAppServerSettings {
    */
   serviceTier?: ServiceTier;
   approvalPolicy?: AppServerApprovalPolicy;
+  /**
+   * Who reviews approval requests. Defaults to `'user'`, so they reach your
+   * `serverRequests` handlers / `autoApprove`; left to itself, Codex CLI
+   * >= 0.180 sends them to an automatic reviewer on eligible OpenAI
+   * `workspace-write` sessions. `configOverrides.approvals_reviewer` applies
+   * when this is unset. A managed Codex policy can still require automatic
+   * review. There is no per-call override because Codex would keep it for the
+   * thread's later turns.
+   */
+  approvalsReviewer?: AppServerApprovalsReviewer;
   sandboxPolicy?: AppServerSandboxPolicy;
   baseInstructions?: string;
   developerInstructions?: string;
 
   mcpServers?: Record<string, AppServerMcpServerConfig>;
+  /**
+   * @deprecated Ignored: Codex always uses the RMCP client for HTTP MCP servers
+   * and has no `features.rmcp_client` flag anymore.
+   */
   rmcpClient?: boolean;
   configOverrides?: Record<string, CodexConfigOverrideValue>;
 
@@ -300,6 +323,10 @@ export interface CodexAppServerProviderOptions {
   developerInstructions?: string;
 
   mcpServers?: Record<string, AppServerMcpServerConfig>;
+  /**
+   * @deprecated Ignored: Codex always uses the RMCP client for HTTP MCP servers
+   * and has no `features.rmcp_client` flag anymore.
+   */
   rmcpClient?: boolean;
   configOverrides?: Record<string, CodexConfigOverrideValue>;
 

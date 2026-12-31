@@ -5,7 +5,7 @@ This package ships two provider modes:
 - **`codexExec`** wraps the `codex exec` CLI in non‑interactive mode and maps settings to CLI flags/config overrides. Per-call overrides use `providerOptions['codex-cli']`.
 - **`codexAppServer`** speaks JSON-RPC to a persistent `codex app-server` process. Per-call overrides use `providerOptions['codex-app-server']`.
 
-Model IDs are discovered, not hard-coded: use `listModels()` / `provider.listModels()` (see [guide.md](./guide.md#discovering-models)). Examples below use `gpt-6-astra` as a placeholder.
+Model IDs are discovered, not hard-coded: use `listModels()` / `provider.listModels()` (see [guide.md](./guide.md#discovering-models)). Examples below use `gpt-6.3-astra` as a placeholder.
 
 ## Exec Provider Settings (`codexExec`)
 
@@ -17,25 +17,30 @@ Model IDs are discovered, not hard-coded: use `listModels()` / `provider.listMod
 - `skipGitRepoCheck` (boolean): When true, passes `--skip-git-repo-check`.
 - `fullAuto` (boolean, **deprecated**): Codex CLI 0.147 removed `codex exec --full-auto`. The flag now defaults the emitted sandbox to `workspace-write` (`-c sandbox_mode=workspace-write`) and the approval policy to `never` (`-c approval_policy=never`, what `--full-auto` pinned even with `approvals_reviewer = "auto_review"`). Explicit `sandboxMode` / `approvalMode` (including provider `defaultSettings`) win, a later `configOverrides.approval_policy` can replace the emitted policy, and `fullAuto` still suppresses `dangerouslyBypassApprovalsAndSandbox`. To migrate, set `sandboxMode: 'workspace-write'` and `approvalMode: 'never'` and drop the bypass flag if it was configured alongside.
 - `dangerouslyBypassApprovalsAndSandbox` (boolean): Maps to `--dangerously-bypass-approvals-and-sandbox`.
-- `approvalMode` ('untrusted' | 'on-request' | 'never'; `'on-failure'` deprecated): Applied via `-c approval_policy=...` (default `on-request`). `'on-failure'` was retired by Codex CLI 0.143 and is translated to `'on-request'` with a warning. Note that headless `codex exec` runs force `never` internally unless an automatic approvals reviewer is configured.
+- `approvalMode` ('untrusted' | 'on-request' | 'never'; `'on-failure'` deprecated): Applied via `-c approval_policy=...` (default `never`, because nobody can answer a prompt in a headless run). `'on-failure'` was retired by Codex CLI 0.143 and is translated to `'on-request'` with a warning.
+  - Codex CLI >= 0.174 honors the value you set; older CLIs forced `never` unless an automatic approvals reviewer was configured.
+  - With `'on-request'`, Codex CLI >= 0.180 sends the approval requests of eligible sessions (OpenAI provider, `workspace-write`) to an automatic reviewer. It can let a command run outside the sandbox, and it uses extra tokens. Set `configOverrides: { approvals_reviewer: 'user' }` to opt out.
+  - In every other case `codex exec` rejects the requests, and the command fails.
 - `sandboxMode` ('read-only' | 'workspace-write' | 'danger-full-access'): Applied via `-c sandbox_mode=...`.
 - `outputLastMessageFile` (string): File path to write the last agent message. If omitted, a temp file is created.
 - `env` (Record<string,string>): Extra env vars for the child process (e.g., `OPENAI_API_KEY`).
 - `verbose` (boolean): Enable verbose logging mode. When `true`, enables `debug` and `info` log levels. When `false` (default), only `warn` and `error` are logged.
 - `logger` (Logger | false): Custom logger object or `false` to disable logging entirely. Logger must implement four methods: `debug`, `info`, `warn`, and `error`. Default uses `console.*` methods.
-- `rmcpClient` (boolean): Enable the RMCP client so HTTP-based MCP servers can be reached (`-c features.rmcp_client=true`). Current Codex CLIs (0.153.x and newer) use the RMCP client unconditionally and no longer list this feature flag, so the override is a harmless no-op there; it is kept for older CLIs.
+- `rmcpClient` (boolean, **deprecated**): Ignored. Codex uses the RMCP client for HTTP MCP servers unconditionally and dropped the `features.rmcp_client` flag; Codex CLI >= 0.175 aborts when it receives the key, so the provider no longer sends it.
 - `mcpServers` (Record<string, McpServerConfig>): Define MCP servers (stdio or HTTP). Keys are server names; values follow the shapes below.
 
 ### Reasoning & Verbosity
 
-- **`reasoningEffort`** ('none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra'): Controls reasoning depth for reasoning-capable models. Higher effort produces more thorough reasoning at the cost of latency. Maps to `-c model_reasoning_effort=<value>`.
+- **`reasoningEffort`** ('none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra' | 'persistent'): Controls reasoning depth for reasoning-capable models. Higher effort produces more thorough reasoning at the cost of latency. Maps to `-c model_reasoning_effort=<value>`.
   - Which effort levels a given model accepts is owned by Codex/OpenAI and varies by model family; check your Codex CLI docs for the models `listModels()` returns.
   - `'none'` is the "no extra reasoning" level for newer model families; `'minimal'` is retained as a backwards-compatible alias used by older GPT‑5 slugs.
   - `'xhigh'` is only exposed on model families that support it.
-  - `'max'` and `'ultra'` were added by Codex CLI 0.149 and are exposed by the `gpt-6-astra` / `gpt-5.6` families (`listModels()` reports `supportedReasoningEfforts` per model). They are not part of the AI SDK v7 top-level `reasoning` union, so set them via `reasoningEffort` / `effort`.
+  - `'max'` and `'ultra'` were added by Codex CLI 0.149 and are exposed by the GPT-6 and `gpt-5.6` families (`listModels()` reports `supportedReasoningEfforts` per model).
+  - `'persistent'` is so far only offered by `gpt-6.3-astra` (Codex CLI >= 0.177). It tells the model to keep improving its work until a time budget of up to 24 hours runs out, so a single call can take that long and use a lot of tokens. Pass an `abortSignal` to cap it.
+  - None of these three is part of the AI SDK v7 top-level `reasoning` union, so set them via `reasoningEffort` / `effort`.
   - The AI SDK v7 top-level `reasoning` call option maps onto this setting — see [Reasoning Precedence](#reasoning-precedence).
 - **`reasoningSummary`** ('auto' | 'detailed'): Controls reasoning summary detail level. **Note:** Despite API error messages claiming 'concise' and 'none' are valid, they are rejected with 400 errors. Only 'auto' and 'detailed' work. Maps to `-c model_reasoning_summary=<value>`.
-- **`reasoningSummaryFormat`** ('none' | 'experimental'): Controls reasoning summary format (experimental). Maps to `-c model_reasoning_summary_format=<value>`.
+- **`reasoningSummaryFormat`** (**deprecated**): Ignored. Codex dropped `model_reasoning_summary_format`, and Codex CLI >= 0.175 aborts when it receives the key, so the provider no longer sends it.
 - **`modelVerbosity`** ('low' | 'medium' | 'high'): Controls output length/detail for models that support `model_verbosity`; Codex-specific slugs ignore it (the CLI disables verbosity for those model families). Maps to `-c model_verbosity=<value>`.
 
 ### Service Tier (Fast Mode)
@@ -54,7 +59,6 @@ Model IDs are discovered, not hard-coded: use `listModels()` / `provider.listMod
 
 ### MCP Servers
 
-- **`rmcpClient`** (boolean): Enables the RMCP client for HTTP-based MCP servers. Maps to `-c features.rmcp_client=true`.
 - **`mcpServers`** (Record<string, McpServerConfig>): Define MCP servers by name.
   - Common fields: `enabled?`, `startupTimeoutSec?`, `toolTimeoutSec?`, `enabledTools?`, `disabledTools?`.
   - **Stdio servers** (`transport: 'stdio'`): `command` (required), `args?`, `env?`, `cwd?`.
@@ -70,8 +74,7 @@ Auth notes for HTTP servers:
 Example:
 
 ```ts
-const model = codexExec('gpt-6-astra', {
-  rmcpClient: true,
+const model = codexExec('gpt-6.3-astra', {
   mcpServers: {
     // Stdio MCP
     repo: {
@@ -81,7 +84,7 @@ const model = codexExec('gpt-6-astra', {
       env: { API_KEY: process.env.REPO_KEY ?? '' },
       enabledTools: ['list', 'read'],
     },
-    // HTTP/RMCP
+    // HTTP
     docs: {
       transport: 'http',
       url: 'https://mcp.internal/api',
@@ -96,13 +99,15 @@ The app-server provider additionally accepts in-process SDK MCP servers created 
 
 ### Generic Config Overrides
 
-- **`configOverrides`** (Record<string, string | number | boolean | object>): Generic Codex CLI config overrides. Allows setting any config value without updating the provider. Each entry maps to `-c <key>=<value>`.
+- **`configOverrides`** (Record<string, string | number | boolean | object>): Generic Codex CLI config overrides, for config values without a dedicated setting. Each entry maps to `-c <key>=<value>`.
+  - Codex CLI >= 0.175 only accepts a fixed list of existing config keys in `-c` and exits with `unknown configuration field` for anything else, so one unlisted key fails every exec call. Remove retired keys such as `experimental_resume`; keys newer than that list belong in `~/.codex/config.toml` or a `profile`.
+  - The app-server provider sends the overrides in the `thread/start` / `thread/resume` `config` object, where Codex ignores unknown keys with a warning.
 
 Examples (nested objects are flattened to dotted keys):
 
 ```ts
 const overrides = {
-  experimental_resume: '/tmp/session.jsonl', // string
+  web_search: 'live', // string
   hide_agent_reasoning: true, // boolean
   model_context_window: 200000, // number
   sandbox_workspace_write: { network_access: true }, // object → -c sandbox_workspace_write.network_access=true
@@ -124,19 +129,17 @@ Use AI SDK `providerOptions` to override Codex parameters for a single request w
 
 - `reasoningEffort` → `model_reasoning_effort`
 - `reasoningSummary` → `model_reasoning_summary`
-- `reasoningSummaryFormat` → `model_reasoning_summary_format`
 - `textVerbosity` → `model_verbosity` (AI SDK naming; mirrors constructor `modelVerbosity`)
 - `serviceTier` → `service_tier` (overrides constructor `serviceTier`; see [Service Tier (Fast Mode)](#service-tier-fast-mode))
 - `addDirs` → appends `--add-dir` entries (merged with constructor `addDirs`)
 - `configOverrides` → merged with constructor-level overrides (per-call values win on key conflicts)
 - `mcpServers` → merged with constructor-level MCP servers (per-call values override per server)
-- `rmcpClient` → overrides constructor `rmcpClient`
 
 ```ts
 import { generateText } from 'ai';
 import { codexExec } from 'ai-sdk-provider-codex-cli';
 
-const model = codexExec('gpt-6-astra', {
+const model = codexExec('gpt-6.3-astra', {
   reasoningEffort: 'medium',
   modelVerbosity: 'medium',
 });
@@ -176,7 +179,7 @@ await generateText({
 
 - `reasoningEffort` → `-c model_reasoning_effort=<value>`
 - `reasoningSummary` → `-c model_reasoning_summary=<value>`
-- `reasoningSummaryFormat` → `-c model_reasoning_summary_format=<value>`
+- `reasoningSummaryFormat` (deprecated) → ignored
 - `modelVerbosity` → `-c model_verbosity=<value>`
 - `serviceTier` → `-c service_tier="<value>"` (emitted before `configOverrides`)
 - `profile` → `--profile <name>`
@@ -186,7 +189,7 @@ await generateText({
 
 #### MCP
 
-- `rmcpClient` → `-c features.rmcp_client=true`
+- `rmcpClient` (deprecated) → ignored
 - `mcpServers` → `-c mcp_servers.<name>.<field>=<value>` for each field (e.g., `command`, `args`, `env.KEY`, `url`, `bearer_token_env_var`, `http_headers.Header-Name`).
 
 ## App-Server Settings
@@ -207,7 +210,7 @@ await generateText({
 **Turn behavior**
 
 - `personality` ('none' | 'friendly' | 'pragmatic'): Codex response personality.
-- `effort` ('none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra'): Reasoning effort for the turn (`'max'` / `'ultra'` need Codex CLI >= 0.149); see [Reasoning Precedence](#reasoning-precedence).
+- `effort` ('none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra' | 'persistent'): Reasoning effort for the turn; see [Reasoning & Verbosity](#reasoning--verbosity) for the values and [Reasoning Precedence](#reasoning-precedence).
 - `summary` ('auto' | 'concise' | 'detailed' | 'none'): Reasoning summary level (app-server protocol accepts all four).
 - `serviceTier` ('fast' | 'ultrafast' | 'default' | catalog tier id): Codex fast mode / service tier. The model-level value is the thread default: it is sent on `thread/start` / `thread/resume` and on every `turn/start`, including session `injectMessage()` turns; `undefined` sends nothing. A per-call `providerOptions['codex-app-server'].serviceTier` is sent only as `turn/start` `serviceTierForTurn`: it applies to that call's turn and never changes the thread's tier, so later calls on a persistent or resumed thread return to the model-level tier. It does not apply to a turn that is already running (steering). See [Service Tier (Fast Mode)](#service-tier-fast-mode) for the values.
 - `approvalPolicy`: 'untrusted' | 'on-request' | 'never' or the protocol-shaped `{ granular: { sandbox_approval, rules, mcp_elicitations, skill_approval?, request_permissions? } }` object (flags set to `true` are forwarded to your `serverRequests` handlers, `false` auto-rejects that category). `'on-failure'` and the legacy `{ reject: … }` form are deprecated: Codex app-server >= 0.144 rejects them, so the provider translates them (`'on-failure'` → `'on-request'`, `reject` → the equivalent inverted `granular`) and warns once per model.
@@ -217,8 +220,8 @@ await generateText({
 **MCP & config**
 
 - `mcpServers` (Record<string, McpServerConfig | SdkMcpServer>): Stdio/HTTP MCP servers, or in-process SDK MCP servers from `createSdkMcpServer()`.
-- `rmcpClient` (boolean): Enable HTTP-based MCP clients.
-- `configOverrides`: Same shape and serialization as exec mode.
+- `rmcpClient` (boolean, **deprecated**): Ignored; HTTP MCP servers work without it.
+- `configOverrides`: Same shape as exec mode, sent in the `thread/start` / `thread/resume` `config` object.
 
 **Sessions & streaming**
 
@@ -230,6 +233,11 @@ await generateText({
 
 **Approvals**
 
+- `approvalsReviewer` ('user' | 'auto_review'): Who answers approval requests.
+  - `'user'` (default) sends them to this client, i.e. your `serverRequests` handlers or `autoApprove`. The provider sends it on `thread/start` / `thread/resume` because Codex CLI >= 0.180 would otherwise pick `'auto_review'` for eligible sessions (OpenAI provider, `workspace-write`, `on-request` or `granular` policy).
+  - `'auto_review'` lets a Codex reviewer model approve or deny them instead of your handlers. It can let a command run outside the sandbox, and it uses extra tokens.
+  - The default also takes precedence over `approvals_reviewer` in `~/.codex/config.toml`. Set `approvalsReviewer: 'auto_review'` (or `configOverrides.approvals_reviewer`) to keep using automatic review.
+  - Provider / model setting only: Codex would keep a per-call value for the thread's later turns.
 - `autoApprove` (boolean): Default approval response when no custom handler is provided (covers command execution, file changes, skills, and MCP tool call elicitations).
 - `serverRequests` (CodexAppServerRequestHandlers): Typed handlers for server-initiated JSON-RPC requests (command approvals, file-change approvals, skill approvals, MCP elicitations, dynamic tool calls, auth refresh, plus an `unhandled` fallback).
 
@@ -244,7 +252,7 @@ import { createCodexAppServer } from 'ai-sdk-provider-codex-cli';
 const provider = createCodexAppServer();
 
 const response = await generateText({
-  model: provider('gpt-6-astra'),
+  model: provider('gpt-6.3-astra'),
   prompt: 'Continue this task.',
   providerOptions: {
     'codex-app-server': {
@@ -301,7 +309,7 @@ Notes:
 
 ```ts
 await generateText({
-  model: provider('gpt-6-astra'),
+  model: provider('gpt-6.3-astra'),
   reasoning: 'low', // ignored in favor of providerOptions below
   prompt: 'Quick sanity check.',
   providerOptions: {
@@ -313,11 +321,10 @@ await generateText({
 ## Defaults & Recommendations
 
 - Non‑interactive defaults (exec):
-  - `approvalMode: 'on-request'`
+  - `approvalMode: 'never'`
   - `sandboxMode: 'workspace-write'`
   - `skipGitRepoCheck: true`
-- For strict automation in controlled environments:
-  - `sandboxMode: 'workspace-write'` + `approvalMode: 'never'` (what the deprecated `fullAuto: true` now defaults to) OR `dangerouslyBypassApprovalsAndSandbox: true` (be careful!)
+- In environments that are already sandboxed, `dangerouslyBypassApprovalsAndSandbox: true` skips the Codex sandbox too (be careful!)
 - App-server: set `minCodexVersion` to the Codex CLI version you validated against, and always `await provider.close()`.
 
 ## JSON Mode

@@ -12,11 +12,11 @@ import { z } from 'zod';
 
 console.log(' Codex CLI - Object Generation with Constraints\n');
 
-const model = codexExec('gpt-6-sol', {
+const model = codexExec('gpt-6.2-sol', {
   reasoningEffort: 'medium',
   allowNpx: true,
   skipGitRepoCheck: true,
-  approvalMode: 'on-request',
+  approvalMode: 'never',
   sandboxMode: 'workspace-write',
   color: 'never',
 });

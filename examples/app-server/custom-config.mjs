@@ -2,7 +2,7 @@ import { generateText } from 'ai';
 import { createCodexAppServer } from 'ai-sdk-provider-codex-cli';
 
 const defaultSettings = {
-  minCodexVersion: '0.156.0',
+  minCodexVersion: '0.180.0',
   idleTimeoutMs: 30000,
 };
 
@@ -23,7 +23,7 @@ try {
   console.log('Default app-server settings:', JSON.stringify(defaultSettings));
   console.log('Per-model settings:', JSON.stringify(modelSettings));
 
-  const model = appServer('gpt-6-sol', modelSettings);
+  const model = appServer('gpt-6.2-sol', modelSettings);
 
   const { text } = await generateText({
     model,

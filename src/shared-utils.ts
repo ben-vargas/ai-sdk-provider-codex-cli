@@ -119,6 +119,18 @@ export function isDeprecatedApprovalPolicyAlias(value: unknown): value is string
   return typeof value === 'string' && Object.hasOwn(DEPRECATED_APPROVAL_POLICY_ALIASES, value);
 }
 
+/**
+ * Deprecation messages for settings whose Codex config key no longer exists.
+ * Older CLIs ignored the stale keys, but Codex CLI >= 0.175 aborts `codex exec`
+ * on any unknown `-c` key, so the settings are accepted and never sent.
+ */
+export const IGNORED_SETTING_WARNINGS = Object.freeze({
+  reasoningSummaryFormat:
+    'reasoningSummaryFormat is deprecated and ignored: Codex CLI has no model_reasoning_summary_format setting anymore (>= 0.175 rejects the key).',
+  rmcpClient:
+    'rmcpClient is deprecated and ignored: Codex CLI always uses the RMCP client for HTTP MCP servers and has no features.rmcp_client flag anymore (>= 0.175 rejects the key).',
+});
+
 export function isPlainObject(value: unknown): value is Record<string, unknown> {
   return (
     typeof value === 'object' &&
@@ -342,17 +354,12 @@ export function mapUnsupportedSettingsWarnings(options: {
 
 export function mcpServersToConfigOverrides(
   mcpServers?: Record<string, McpServerConfig>,
-  rmcpClient?: boolean,
 ): Record<string, CodexConfigOverrideValue> {
   const overrides: Record<string, CodexConfigOverrideValue> = {};
   const setOverride = (key: string, value: CodexConfigOverrideValue) => {
     assertValidConfigOverrideKey(key);
     overrides[key] = value;
   };
-
-  if (rmcpClient !== undefined) {
-    setOverride('features.rmcp_client', rmcpClient);
-  }
 
   if (!mcpServers) {
     return overrides;

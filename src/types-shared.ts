@@ -12,6 +12,11 @@ export interface Logger {
  * Known Codex-capable model IDs with string fallback for forward compatibility.
  */
 export type CodexModelId =
+  | 'gpt-6.3-astra'
+  | 'gpt-6.2-sol'
+  | 'gpt-6.2-astra'
+  | 'gpt-6.1-sol'
+  | 'gpt-6.1-terra'
   | 'gpt-6-sol'
   | 'gpt-6-astra'
   | 'gpt-6-luna'
@@ -29,12 +34,18 @@ export type CodexModelId =
   | (string & {});
 
 /**
- * Approval policy for exec mode (`-c approval_policy=...`).
+ * Approval policy for exec mode (`-c approval_policy=...`). Defaults to
+ * `'never'`: `codex exec` is non-interactive, so nobody can answer a prompt.
+ *
+ * Codex CLI >= 0.174 honors the value (older CLIs forced `never` unless an
+ * automatic approvals reviewer was configured). With `'on-request'`, Codex CLI
+ * >= 0.180 hands the approval requests of eligible OpenAI `workspace-write`
+ * sessions to an automatic reviewer, which can let a command run outside the
+ * sandbox and uses extra tokens. Everywhere else, `codex exec` rejects them.
  *
  * `'on-failure'` is deprecated: Codex CLI 0.143 retired it (the core config
  * keeps it only as an alias of `'on-request'`), so the provider translates it
- * to `'on-request'` and warns. Note that headless `codex exec` runs force
- * `never` internally unless an automatic approvals reviewer is configured.
+ * to `'on-request'` and warns.
  */
 export type ApprovalMode = 'untrusted' | 'on-failure' | 'on-request' | 'never';
 
@@ -43,6 +54,8 @@ export type SandboxMode = 'read-only' | 'workspace-write' | 'danger-full-access'
 // 'none' is the newer "no extra reasoning" level for GPT-5.1+.
 // 'minimal' is retained as a backwards-compatible alias for older GPT-5 slugs.
 // 'max' and 'ultra' were added by Codex CLI 0.149 (gpt-6-astra / gpt-5.6 families).
+// 'persistent' keeps one turn working toward a time budget of up to 24 hours; so far
+// only gpt-6.3-astra (Codex CLI >= 0.177) offers it.
 // Which levels a model accepts is owned by Codex: inspect
 // `supportedReasoningEfforts` from `listModels()` / `provider.listModels()`.
 export type ReasoningEffort =
@@ -53,7 +66,8 @@ export type ReasoningEffort =
   | 'high'
   | 'xhigh'
   | 'max'
-  | 'ultra';
+  | 'ultra'
+  | 'persistent';
 
 /**
  * Every reasoning effort level known to this provider, in ascending order.
@@ -68,6 +82,7 @@ export const CODEX_REASONING_EFFORTS = [
   'xhigh',
   'max',
   'ultra',
+  'persistent',
 ] as const satisfies readonly ReasoningEffort[];
 
 /**
@@ -145,11 +160,19 @@ export interface CodexSharedSettings {
   logger?: Logger | false;
   reasoningEffort?: ReasoningEffort;
   reasoningSummary?: ReasoningSummary;
+  /**
+   * @deprecated Ignored: Codex has no `model_reasoning_summary_format` setting
+   * anymore, and Codex CLI >= 0.175 rejects the key.
+   */
   reasoningSummaryFormat?: ReasoningSummaryFormat;
   modelVerbosity?: ModelVerbosity;
   /** Codex service tier ("fast mode"); exec emits `-c service_tier=<tier>`. */
   serviceTier?: ServiceTier;
   mcpServers?: Record<string, McpServerConfig>;
+  /**
+   * @deprecated Ignored: Codex always uses the RMCP client for HTTP MCP servers
+   * and has no `features.rmcp_client` flag anymore.
+   */
   rmcpClient?: boolean;
   configOverrides?: Record<string, CodexConfigOverrideValue>;
 }
@@ -157,10 +180,18 @@ export interface CodexSharedSettings {
 export interface CodexSharedProviderOptions {
   reasoningEffort?: ReasoningEffort;
   reasoningSummary?: ReasoningSummary;
+  /**
+   * @deprecated Ignored: Codex has no `model_reasoning_summary_format` setting
+   * anymore, and Codex CLI >= 0.175 rejects the key.
+   */
   reasoningSummaryFormat?: ReasoningSummaryFormat;
   textVerbosity?: ModelVerbosity;
   serviceTier?: ServiceTier;
   mcpServers?: Record<string, McpServerConfig>;
+  /**
+   * @deprecated Ignored: Codex always uses the RMCP client for HTTP MCP servers
+   * and has no `features.rmcp_client` flag anymore.
+   */
   rmcpClient?: boolean;
   configOverrides?: Record<string, CodexConfigOverrideValue>;
 }

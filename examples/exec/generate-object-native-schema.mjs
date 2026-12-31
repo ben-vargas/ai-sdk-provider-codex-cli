@@ -23,7 +23,7 @@ console.log('   100-200 fewer tokens per request');
 console.log('   API-level enforcement (more reliable)');
 console.log('   Guaranteed valid JSON output\n');
 
-const model = codexExec('gpt-6-sol', {
+const model = codexExec('gpt-6.2-sol', {
   reasoningEffort: 'medium',
   allowNpx: true,
   skipGitRepoCheck: true,

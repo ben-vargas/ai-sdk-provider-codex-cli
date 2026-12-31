@@ -1,7 +1,7 @@
 import { streamText } from 'ai';
 import { codexExec } from 'ai-sdk-provider-codex-cli';
 
-const model = codexExec('gpt-6-sol', {
+const model = codexExec('gpt-6.2-sol', {
   reasoningEffort: 'medium',
   allowNpx: true,
   skipGitRepoCheck: true,

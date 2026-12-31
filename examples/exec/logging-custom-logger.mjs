@@ -47,11 +47,11 @@ async function main() {
   try {
     // Use custom logger with verbose mode enabled
     const result = streamText({
-      model: codexExec('gpt-6-sol', {
+      model: codexExec('gpt-6.2-sol', {
         reasoningEffort: 'medium',
         allowNpx: true,
         skipGitRepoCheck: true,
-        approvalMode: 'on-request',
+        approvalMode: 'never',
         sandboxMode: 'workspace-write',
         verbose: true, // Enable verbose logging to see debug/info
         logger: customLogger, // Use our custom logger

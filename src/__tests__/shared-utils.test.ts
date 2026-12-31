@@ -251,25 +251,21 @@ describe('shared-utils', () => {
   });
 
   it('converts MCP settings into config override keys', () => {
-    const overrides = mcpServersToConfigOverrides(
-      {
-        local: { transport: 'stdio', command: 'node', args: ['server.js'] },
-        remote: {
-          transport: 'http',
-          url: 'https://mcp.example.com',
-          bearerTokenEnvVar: 'TOKEN_ENV',
-        },
-        direct: {
-          transport: 'http',
-          url: 'https://direct.example.com',
-          bearerToken: 'DIRECT_TOKEN',
-          httpHeaders: { 'x-debug': '1' },
-        },
+    const overrides = mcpServersToConfigOverrides({
+      local: { transport: 'stdio', command: 'node', args: ['server.js'] },
+      remote: {
+        transport: 'http',
+        url: 'https://mcp.example.com',
+        bearerTokenEnvVar: 'TOKEN_ENV',
       },
-      true,
-    );
+      direct: {
+        transport: 'http',
+        url: 'https://direct.example.com',
+        bearerToken: 'DIRECT_TOKEN',
+        httpHeaders: { 'x-debug': '1' },
+      },
+    });
 
-    expect(overrides['features.rmcp_client']).toBe(true);
     expect(overrides['mcp_servers.local.command']).toBe('node');
     expect(overrides['mcp_servers.local.args']).toEqual(['server.js']);
     expect(overrides['mcp_servers.remote.url']).toBe('https://mcp.example.com');

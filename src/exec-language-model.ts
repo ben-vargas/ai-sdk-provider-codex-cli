@@ -43,7 +43,9 @@ import {
   isValidConfigOverrideKey,
 } from './config-key-utils.js';
 import {
+  addCodexUsage,
   createEmptyCodexUsage,
+  IGNORED_SETTING_WARNINGS,
   isDeprecatedApprovalPolicyAlias,
   isPlainObject,
   mapCodexCliFinishReason,
@@ -113,6 +115,7 @@ const codexReasoningEfforts: Record<ReasoningEffort, true> = {
   xhigh: true,
   max: true,
   ultra: true,
+  persistent: true,
 };
 
 const codexCliProviderOptionsSchema: z.ZodType<CodexExecProviderOptions> = z
@@ -262,16 +265,17 @@ export class ExecLanguageModel implements LanguageModelV4 {
     // Approval/sandbox. `codex exec` does not accept `-a`, and Codex CLI 0.147
     // removed `--full-auto` (its documented replacement is the workspace-write
     // sandbox), so everything is expressed through `-c` config overrides.
-    // The deprecated `fullAuto` flag defaults the sandbox to 'workspace-write'
-    // and the approval policy to 'never' (what `--full-auto` pinned, even when
-    // `approvals_reviewer = "auto_review"` is configured), and keeps precedence
-    // over `dangerouslyBypassApprovalsAndSandbox` (see validateExecSettings).
-    // Explicit `sandboxMode` / `approvalMode` settings win over `fullAuto`.
+    // The approval policy defaults to 'never' because nobody can answer a prompt
+    // in a headless run. Codex CLI < 0.174 forced that policy; newer CLIs honor
+    // the one they are given, and with 'on-request' an automatic reviewer may
+    // approve commands outside the sandbox (see `ApprovalMode`).
+    // The deprecated `fullAuto` flag selected these same defaults, so all it
+    // still does is keep its precedence over
+    // `dangerouslyBypassApprovalsAndSandbox` (see validateExecSettings).
     if (settings.dangerouslyBypassApprovalsAndSandbox && !settings.fullAuto) {
       args.push('--dangerously-bypass-approvals-and-sandbox');
     } else {
-      const requestedApproval =
-        settings.approvalMode ?? (settings.fullAuto ? 'never' : 'on-request');
+      const requestedApproval = settings.approvalMode ?? 'never';
       if (isDeprecatedApprovalPolicyAlias(requestedApproval)) {
         this.warnDeprecatedOnce(
           `approvalMode:${requestedApproval}`,
@@ -295,8 +299,11 @@ export class ExecLanguageModel implements LanguageModelV4 {
     if (settings.reasoningSummary) {
       args.push('-c', `model_reasoning_summary=${settings.reasoningSummary}`);
     }
-    if (settings.reasoningSummaryFormat) {
-      args.push('-c', `model_reasoning_summary_format=${settings.reasoningSummaryFormat}`);
+    if (settings.reasoningSummaryFormat !== undefined) {
+      this.warnDeprecatedOnce(
+        'reasoningSummaryFormat',
+        IGNORED_SETTING_WARNINGS.reasoningSummaryFormat,
+      );
     }
     if (settings.modelVerbosity) {
       args.push('-c', `model_verbosity=${settings.modelVerbosity}`);
@@ -438,8 +445,8 @@ export class ExecLanguageModel implements LanguageModelV4 {
     args: string[],
     settings: CodexExecSettings,
   ): Record<string, string> | undefined {
-    if (settings.rmcpClient) {
-      this.addConfigOverride(args, 'features.rmcp_client', true);
+    if (settings.rmcpClient !== undefined) {
+      this.warnDeprecatedOnce('rmcpClient', IGNORED_SETTING_WARNINGS.rmcpClient);
     }
 
     if (!settings.mcpServers) return undefined;
@@ -1122,7 +1129,7 @@ export class ExecLanguageModel implements LanguageModelV4 {
         let stdoutBuffer = '';
         const activeTools = new Map<string, ActiveToolItem>();
         let responseMetadataSent = false;
-        let lastUsage: LanguageModelV4Usage | undefined;
+        let totalUsage: LanguageModelV4Usage | undefined;
         let turnFailureMessage: string | undefined;
 
         // Remove the provider-owned --output-last-message file (and the temp
@@ -1305,7 +1312,7 @@ export class ExecLanguageModel implements LanguageModelV4 {
             controller.enqueue({ type: 'text-end', id: textId });
           }
 
-          const usageSummary: LanguageModelV4Usage = lastUsage ?? createEmptyCodexUsage();
+          const usageSummary: LanguageModelV4Usage = totalUsage ?? createEmptyCodexUsage();
           const totalTokens =
             (usageSummary.inputTokens.total ?? 0) + (usageSummary.outputTokens.total ?? 0);
           this.logger.info(
@@ -1351,7 +1358,9 @@ export class ExecLanguageModel implements LanguageModelV4 {
           if (event.type === 'turn.completed') {
             const usageEvent = this.extractUsage(event);
             if (usageEvent) {
-              lastUsage = usageEvent;
+              // While a goal is active, Codex CLI >= 0.178 keeps the run going and
+              // reports each turn separately, so one run can have several of these.
+              totalUsage = totalUsage ? addCodexUsage(totalUsage, usageEvent) : usageEvent;
             }
             return;
           }

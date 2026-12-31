@@ -27,7 +27,7 @@ import { streamText } from 'ai';
 import { createCodexAppServer } from 'ai-sdk-provider-codex-cli';
 
 const appServer = createCodexAppServer({
-  defaultSettings: { minCodexVersion: '0.156.0', idleTimeoutMs: 30000 },
+  defaultSettings: { minCodexVersion: '0.180.0', idleTimeoutMs: 30000 },
 });
 
 try {
@@ -41,7 +41,7 @@ try {
     try {
       // Disable all logging
       const result = streamText({
-        model: appServer('gpt-6-sol', {
+        model: appServer('gpt-6.2-sol', {
           effort: 'medium',
           approvalPolicy: 'on-request',
           sandboxPolicy: { type: 'workspaceWrite' },

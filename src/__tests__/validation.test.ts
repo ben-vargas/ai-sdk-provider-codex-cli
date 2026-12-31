@@ -5,7 +5,7 @@ import {
   validateAppServerSettings,
   validateSettings,
 } from '../validation.js';
-import { CODEX_SERVICE_TIERS } from '../types-shared.js';
+import { CODEX_REASONING_EFFORTS, CODEX_SERVICE_TIERS } from '../types-shared.js';
 
 describe('validateSettings', () => {
   it('accepts minimal settings', () => {
@@ -54,6 +54,20 @@ describe('validateSettings', () => {
     }
   });
 
+  it('warns that reasoningSummaryFormat and rmcpClient are deprecated and ignored', () => {
+    const exec = validateSettings({ reasoningSummaryFormat: 'none', rmcpClient: false });
+    expect(exec.valid).toBe(true);
+    expect(exec.warnings.some((w) => /reasoningSummaryFormat is deprecated/.test(w))).toBe(true);
+    expect(exec.warnings.some((w) => /rmcpClient is deprecated/.test(w))).toBe(true);
+
+    const appServer = validateAppServerSettings({ rmcpClient: true });
+    expect(appServer.valid).toBe(true);
+    expect(appServer.warnings.some((w) => /rmcpClient is deprecated/.test(w))).toBe(true);
+
+    expect(validateSettings({}).warnings).toEqual([]);
+    expect(validateAppServerSettings({}).warnings).toEqual([]);
+  });
+
   it('rejects invalid reasoningSummary value "none"', () => {
     const res = validateSettings({ reasoningEffort: 'high', reasoningSummary: 'none' });
     expect(res.valid).toBe(false);
@@ -84,6 +98,13 @@ describe('validateSettings', () => {
       expect(res.valid).toBe(true);
       expect(res.errors).toHaveLength(0);
     }
+  });
+
+  it('accepts the persistent effort in both providers and per call (gpt-6.3-astra)', () => {
+    expect(CODEX_REASONING_EFFORTS).toContain('persistent');
+    expect(validateSettings({ reasoningEffort: 'persistent' }).errors).toEqual([]);
+    expect(validateAppServerSettings({ effort: 'persistent' }).errors).toEqual([]);
+    expect(appServerProviderOptionsSchema.safeParse({ effort: 'persistent' }).success).toBe(true);
   });
 
   it('rejects unknown reasoningEffort values', () => {
@@ -133,6 +154,17 @@ describe('validateSettings', () => {
     );
     expect(appServerProviderOptionsSchema.safeParse({ serviceTier: '' }).success).toBe(false);
     expect(appServerProviderOptionsSchema.safeParse({ serviceTier: 1 }).success).toBe(false);
+  });
+
+  it('accepts approvalsReviewer as an app-server setting only', () => {
+    for (const approvalsReviewer of ['user', 'auto_review']) {
+      expect(validateAppServerSettings({ approvalsReviewer }).valid).toBe(true);
+      // Codex would keep a per-call reviewer for the thread's later turns.
+      expect(appServerProviderOptionsSchema.safeParse({ approvalsReviewer }).success).toBe(false);
+    }
+    const invalid = validateAppServerSettings({ approvalsReviewer: 'nobody' });
+    expect(invalid.valid).toBe(false);
+    expect(invalid.errors.some((e) => /approvalsReviewer/.test(e))).toBe(true);
   });
 
   it('accepts addDirs with valid paths', () => {

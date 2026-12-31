@@ -56,6 +56,7 @@ export type {
   AppServerApprovalPolicy,
   AppServerApprovalGranular,
   AppServerApprovalReject,
+  AppServerApprovalsReviewer,
   AppServerSandboxPolicy,
   AppServerUserInput,
   AppServerThreadMode,

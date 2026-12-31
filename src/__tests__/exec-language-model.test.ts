@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { streamText } from 'ai';
 import { ExecLanguageModel } from '../exec-language-model.js';
 import { createCodexExec } from '../exec-provider.js';
+import type { CodexExecSettings } from '../types.js';
 import type { LanguageModelV4CallOptions, SharedV4Warning } from '@ai-sdk/provider';
 import { PassThrough } from 'node:stream';
 import { EventEmitter } from 'node:events';
@@ -104,6 +105,45 @@ describe('ExecLanguageModel', () => {
     });
     expect(res.usage.raw).toBeDefined();
     expect(res.finishReason).toEqual({ unified: 'stop', raw: undefined });
+  });
+
+  it('sums usage over the turns of an active goal and returns the last answer', async () => {
+    // Emitted by `codex exec --experimental-json` 0.180.0 for a goal that takes two
+    // turns (thread id anonymized): since 0.178 the run continues until the goal ends
+    // and reports usage per turn.
+    const lines = [
+      '{"type":"thread.started","thread_id":"01990000-0000-7000-8000-000000000020"}',
+      '{"type":"turn.started"}',
+      '{"type":"item.completed","item":{"id":"item_0","type":"tool_call","tool":"goalscreate_goal"}}',
+      '{"type":"item.completed","item":{"id":"item_1","type":"agent_message","text":"Turn one done."}}',
+      '{"type":"turn.completed","usage":{"input_tokens":300,"cached_input_tokens":100,"cache_write_input_tokens":20,"output_tokens":30,"reasoning_output_tokens":4}}',
+      '{"type":"turn.started"}',
+      '{"type":"item.completed","item":{"id":"item_2","type":"tool_call","tool":"goalsupdate_goal"}}',
+      '{"type":"item.completed","item":{"id":"item_3","type":"agent_message","text":"Goal finished."}}',
+      '{"type":"turn.completed","usage":{"input_tokens":3000,"cached_input_tokens":2000,"cache_write_input_tokens":0,"output_tokens":300,"reasoning_output_tokens":40}}',
+    ];
+    (childProc as any).__setSpawnMock(makeMockSpawn(lines, 0));
+
+    const model = new ExecLanguageModel({
+      id: 'gpt-5',
+      settings: { allowNpx: true, color: 'never' },
+    });
+    const res = await model.doGenerate({
+      prompt: [{ role: 'user', content: 'Finish the goal' }] as any,
+    });
+
+    expect(res.content).toEqual([{ type: 'text', text: 'Goal finished.' }]);
+    expect(res.usage).toMatchObject({
+      inputTokens: { total: 3300, noCache: 1180, cacheRead: 2100, cacheWrite: 20 },
+      outputTokens: { total: 330, reasoning: 44 },
+    });
+    expect(res.usage.raw).toEqual({
+      input_tokens: 3300,
+      cached_input_tokens: 2100,
+      cache_write_input_tokens: 20,
+      output_tokens: 330,
+      reasoning_output_tokens: 44,
+    });
   });
 
   it('parses the codex 0.153.4 exec JSONL stream (gpt-6-astra) with the extended usage fields', async () => {
@@ -1118,7 +1158,7 @@ describe('ExecLanguageModel', () => {
     expect(overrideIdx).toBeGreaterThan(settingIdx);
   });
 
-  it('defaults to approval_policy=on-request and sandbox_mode=workspace-write', async () => {
+  it('defaults to approval_policy=never and sandbox_mode=workspace-write', async () => {
     let lastArgs: string[] = [];
     const lines = [
       JSON.stringify({ type: 'thread.started', thread_id: 'thread-defaults' }),
@@ -1138,10 +1178,34 @@ describe('ExecLanguageModel', () => {
     });
     await model.doGenerate({ prompt: [{ role: 'user', content: 'Hi' }] as any });
 
-    expect(lastArgs).toContain('approval_policy=on-request');
+    // Codex CLI >= 0.174 honors the policy it is given; older CLIs forced `never`.
+    expect(lastArgs.filter((arg) => arg.startsWith('approval_policy='))).toEqual([
+      'approval_policy=never',
+    ]);
     expect(lastArgs).toContain('sandbox_mode=workspace-write');
-    expect(lastArgs.join(' ')).not.toContain('approval_policy=on-failure');
   });
+
+  it.each(['on-request', 'never'] as const)(
+    'sends an explicit approvalMode of %s unchanged',
+    async (approvalMode) => {
+      let lastArgs: string[] = [];
+      const lines = [JSON.stringify({ type: 'thread.started', thread_id: 'thread-explicit' })];
+      (childProc as any).__setSpawnMock((cmd: string, args: string[]) => {
+        lastArgs = args;
+        return makeMockSpawn(lines, 0)(cmd, args);
+      });
+
+      const model = new ExecLanguageModel({
+        id: 'gpt-5',
+        settings: { allowNpx: true, color: 'never', approvalMode },
+      });
+      await model.doGenerate({ prompt: [{ role: 'user', content: 'Hi' }] as any });
+
+      expect(lastArgs.filter((arg) => arg.startsWith('approval_policy='))).toEqual([
+        `approval_policy=${approvalMode}`,
+      ]);
+    },
+  );
 
   it('translates the deprecated approvalMode on-failure to on-request and warns once', async () => {
     let lastArgs: string[] = [];
@@ -1349,7 +1413,6 @@ describe('ExecLanguageModel', () => {
           color: 'never',
           reasoningEffort: 'high',
           reasoningSummary: 'detailed',
-          reasoningSummaryFormat: 'experimental',
           modelVerbosity: 'low',
         },
       });
@@ -1359,7 +1422,6 @@ describe('ExecLanguageModel', () => {
       expect(a).toContain('-c');
       expect(a).toContain('model_reasoning_effort=high');
       expect(a).toContain('model_reasoning_summary=detailed');
-      expect(a).toContain('model_reasoning_summary_format=experimental');
       expect(a).toContain('model_verbosity=low');
     });
 
@@ -1396,7 +1458,7 @@ describe('ExecLanguageModel', () => {
       expect(a).toContain('tools.web_search=true');
     });
 
-    it('emits MCP stdio server config and rmcp client toggle', async () => {
+    it('emits MCP stdio server config', async () => {
       let captured: string[] = [];
       const lines = [
         JSON.stringify({ type: 'thread.started', thread_id: 'thread-mcp' }),
@@ -1415,7 +1477,6 @@ describe('ExecLanguageModel', () => {
         settings: {
           allowNpx: true,
           color: 'never',
-          rmcpClient: true,
           mcpServers: {
             files: {
               transport: 'stdio',
@@ -1435,7 +1496,6 @@ describe('ExecLanguageModel', () => {
 
       await model.doGenerate({ prompt: [{ role: 'user', content: 'Hi' }] as any });
 
-      expect(captured).toContain('features.rmcp_client=true');
       expect(captured).toContain('mcp_servers.files.command=node');
       expect(captured).toContain('mcp_servers.files.args=["mcp.js"]');
       expect(captured).toContain('mcp_servers.files.env.API_KEY=abc');
@@ -1445,6 +1505,148 @@ describe('ExecLanguageModel', () => {
       expect(captured).toContain('mcp_servers.files.tool_timeout_sec=15');
       expect(captured).toContain('mcp_servers.files.enabled_tools=["list"]');
       expect(captured).toContain('mcp_servers.files.disabled_tools=["write"]');
+    });
+
+    it('ignores the deprecated reasoningSummaryFormat and rmcpClient settings and warns once each', async () => {
+      const calls: string[][] = [];
+      const lines = [JSON.stringify({ type: 'thread.started', thread_id: 'thread-noop' })];
+      (childProc as any).__setSpawnMock((cmd: string, args: string[]) => {
+        calls.push(args);
+        return makeMockSpawn(lines, 0)(cmd, args);
+      });
+
+      const warn = vi.fn();
+      const model = new ExecLanguageModel({
+        id: 'gpt-5',
+        settings: {
+          allowNpx: true,
+          color: 'never',
+          reasoningSummaryFormat: 'experimental',
+          rmcpClient: true,
+          logger: { debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() },
+        },
+      });
+      await model.doGenerate({ prompt: [{ role: 'user', content: 'Hi' }] as any });
+      await model.doGenerate({ prompt: [{ role: 'user', content: 'Hi again' }] as any });
+
+      // Codex CLI >= 0.175 exits with "unknown configuration field" for both keys.
+      expect(calls).toHaveLength(2);
+      for (const args of calls) {
+        expect(args.join(' ')).not.toContain('model_reasoning_summary_format');
+        expect(args.join(' ')).not.toContain('features.rmcp_client');
+      }
+      for (const setting of ['reasoningSummaryFormat', 'rmcpClient']) {
+        const warnings = warn.mock.calls.filter((call) =>
+          String(call[0]).includes(`${setting} is deprecated`),
+        );
+        expect(warnings).toHaveLength(1);
+      }
+    });
+
+    it('ignores reasoningSummaryFormat and rmcpClient supplied per call', async () => {
+      let captured: string[] = [];
+      const lines = [JSON.stringify({ type: 'thread.started', thread_id: 'thread-noop-call' })];
+      (childProc as any).__setSpawnMock((cmd: string, args: string[]) => {
+        captured = args;
+        return makeMockSpawn(lines, 0)(cmd, args);
+      });
+
+      const model = new ExecLanguageModel({
+        id: 'gpt-5',
+        settings: { allowNpx: true, color: 'never', logger: false },
+      });
+      await model.doGenerate({
+        prompt: [{ role: 'user', content: 'Hi' }] as any,
+        providerOptions: {
+          'codex-cli': { reasoningSummaryFormat: 'none', rmcpClient: true },
+        },
+      });
+
+      expect(captured.join(' ')).not.toContain('model_reasoning_summary_format');
+      expect(captured.join(' ')).not.toContain('features.rmcp_client');
+    });
+
+    it('only emits -c keys that Codex CLI >= 0.175 accepts, with every setting configured', async () => {
+      let captured: string[] = [];
+      const lines = [JSON.stringify({ type: 'thread.started', thread_id: 'thread-all-keys' })];
+      (childProc as any).__setSpawnMock((cmd: string, args: string[]) => {
+        captured = args;
+        return makeMockSpawn(lines, 0)(cmd, args);
+      });
+
+      // `Required` keeps this exhaustive: a new setting does not compile until it is listed.
+      const everySetting: Required<CodexExecSettings> = {
+        codexPath: '/usr/local/bin/codex',
+        allowNpx: true,
+        cwd: tmpdir(),
+        addDirs: ['/tmp/lib'],
+        env: {},
+        color: 'never',
+        verbose: false,
+        logger: false,
+        skipGitRepoCheck: true,
+        outputLastMessageFile: join(
+          mkdtempSync(join(tmpdir(), 'codex-all-keys-')),
+          'last-message.txt',
+        ),
+        approvalMode: 'never',
+        sandboxMode: 'workspace-write',
+        fullAuto: false,
+        dangerouslyBypassApprovalsAndSandbox: false,
+        reasoningEffort: 'medium',
+        reasoningSummary: 'auto',
+        reasoningSummaryFormat: 'experimental',
+        modelVerbosity: 'low',
+        serviceTier: 'fast',
+        profile: 'production',
+        oss: true,
+        webSearch: true,
+        rmcpClient: true,
+        mcpServers: {
+          files: {
+            transport: 'stdio',
+            command: 'node',
+            args: ['mcp.js'],
+            env: { API_KEY: 'abc' },
+            cwd: '/tmp/mcp',
+            enabled: true,
+            startupTimeoutSec: 5,
+            toolTimeoutSec: 15,
+            enabledTools: ['list'],
+            disabledTools: ['write'],
+          },
+          docs: {
+            transport: 'http',
+            url: 'https://mcp.example',
+            bearerToken: 'TOKEN',
+            httpHeaders: { 'x-tenant': 'acme' },
+            envHttpHeaders: { 'x-key': 'DOCS_KEY' },
+          },
+        },
+        // Passed through verbatim, so their keys are the caller's responsibility.
+        configOverrides: {},
+      };
+      const model = new ExecLanguageModel({ id: 'gpt-5', settings: everySetting });
+      await model.doGenerate({ prompt: [{ role: 'user', content: 'Hi' }] as any });
+
+      // Codex CLI >= 0.175 refuses to start when `-c` names a key outside a frozen
+      // list (codex-rs/utils/cli/src/legacy_fields.rs, checked at rust-v0.180.0).
+      const acceptedKeys = [
+        /^(approval_policy|sandbox_mode|service_tier|tools\.web_search)$/,
+        /^model_(reasoning_effort|reasoning_summary|verbosity)$/,
+        /^mcp_servers\.[^.]+\.(args|bearer_token_env_var|command|cwd|url)$/,
+        /^mcp_servers\.[^.]+\.(enabled|enabled_tools|disabled_tools)$/,
+        /^mcp_servers\.[^.]+\.(startup_timeout_sec|tool_timeout_sec)$/,
+        /^mcp_servers\.[^.]+\.(env|http_headers|env_http_headers)\.[^.]+$/,
+      ];
+      const emittedKeys = captured
+        .filter((_, index) => captured[index - 1] === '-c')
+        .map((override) => override.slice(0, override.indexOf('=')));
+      expect(emittedKeys).toContain('service_tier');
+      expect(emittedKeys).toContain('mcp_servers.docs.env_http_headers.x-key');
+      expect(
+        emittedKeys.filter((key) => !acceptedKeys.some((pattern) => pattern.test(key))),
+      ).toEqual([]);
     });
 
     it('emits --add-dir for each additional directory', async () => {
@@ -1498,7 +1700,7 @@ describe('ExecLanguageModel', () => {
           allowNpx: true,
           color: 'never',
           configOverrides: {
-            experimental_resume: '/tmp/session.jsonl',
+            web_search: 'live',
             hide_agent_reasoning: true,
             model_context_window: 200000,
             sandbox_workspace_write: { network_access: true },
@@ -1508,7 +1710,7 @@ describe('ExecLanguageModel', () => {
       await model.doGenerate({ prompt: [{ role: 'user', content: 'Hi' }] as any });
 
       const a = seen.args as string[];
-      expect(a).toContain('experimental_resume=/tmp/session.jsonl');
+      expect(a).toContain('web_search=live');
       expect(a).toContain('hide_agent_reasoning=true');
       expect(a).toContain('model_context_window=200000');
       expect(a).toContain('sandbox_workspace_write.network_access=true');
@@ -1930,7 +2132,6 @@ describe('ExecLanguageModel', () => {
         prompt: [{ role: 'user', content: 'Hi' }] as any,
         providerOptions: {
           'codex-cli': {
-            rmcpClient: true,
             mcpServers: {
               local: {
                 transport: 'stdio',
@@ -1954,7 +2155,6 @@ describe('ExecLanguageModel', () => {
         },
       });
 
-      expect(argsCaptured).toContain('features.rmcp_client=true');
       expect(argsCaptured).toContain('mcp_servers.local.command=node');
       expect(argsCaptured).toContain('mcp_servers.local.args=["override.js"]');
       expect(argsCaptured).toContain('mcp_servers.local.env.BASE=1');

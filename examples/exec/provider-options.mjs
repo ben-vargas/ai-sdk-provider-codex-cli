@@ -2,7 +2,7 @@ import { generateText } from 'ai';
 import { codexExec } from 'ai-sdk-provider-codex-cli';
 
 async function main() {
-  const model = codexExec('gpt-6-sol', {
+  const model = codexExec('gpt-6.2-sol', {
     allowNpx: true,
     skipGitRepoCheck: true,
     reasoningEffort: 'medium',
@@ -43,7 +43,7 @@ async function main() {
     providerOptions: {
       'codex-cli': {
         configOverrides: {
-          experimental_resume: 'provider-options.jsonl',
+          hide_agent_reasoning: true,
           'sandbox_workspace_write.network_access': true,
         },
       },

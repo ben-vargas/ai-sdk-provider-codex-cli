@@ -505,7 +505,7 @@ describe('CodexCliLanguageModel', () => {
     expect(lastArgs).toContain('approval_policy=never');
   });
 
-  it('defaults to approval_policy=on-request and sandbox_mode=workspace-write', async () => {
+  it('defaults to approval_policy=never and sandbox_mode=workspace-write', async () => {
     let lastArgs: string[] = [];
     const lines = [
       JSON.stringify({ type: 'thread.started', thread_id: 'thread-defaults' }),
@@ -525,9 +525,11 @@ describe('CodexCliLanguageModel', () => {
     });
     await model.doGenerate({ prompt: [{ role: 'user', content: 'Hi' }] as any });
 
-    expect(lastArgs).toContain('approval_policy=on-request');
+    // Codex CLI >= 0.174 honors the policy it is given; older CLIs forced `never`.
+    expect(lastArgs.filter((arg) => arg.startsWith('approval_policy='))).toEqual([
+      'approval_policy=never',
+    ]);
     expect(lastArgs).toContain('sandbox_mode=workspace-write');
-    expect(lastArgs.join(' ')).not.toContain('approval_policy=on-failure');
   });
 
   it('translates the deprecated approvalMode on-failure to on-request and warns once', async () => {
@@ -716,7 +718,6 @@ describe('CodexCliLanguageModel', () => {
           color: 'never',
           reasoningEffort: 'high',
           reasoningSummary: 'detailed',
-          reasoningSummaryFormat: 'experimental',
           modelVerbosity: 'low',
         },
       });
@@ -726,7 +727,6 @@ describe('CodexCliLanguageModel', () => {
       expect(a).toContain('-c');
       expect(a).toContain('model_reasoning_effort=high');
       expect(a).toContain('model_reasoning_summary=detailed');
-      expect(a).toContain('model_reasoning_summary_format=experimental');
       expect(a).toContain('model_verbosity=low');
     });
 
@@ -763,7 +763,7 @@ describe('CodexCliLanguageModel', () => {
       expect(a).toContain('tools.web_search=true');
     });
 
-    it('emits MCP stdio server config and rmcp client toggle', async () => {
+    it('emits MCP stdio server config', async () => {
       let captured: string[] = [];
       const lines = [
         JSON.stringify({ type: 'thread.started', thread_id: 'thread-mcp' }),
@@ -782,7 +782,6 @@ describe('CodexCliLanguageModel', () => {
         settings: {
           allowNpx: true,
           color: 'never',
-          rmcpClient: true,
           mcpServers: {
             files: {
               transport: 'stdio',
@@ -802,7 +801,6 @@ describe('CodexCliLanguageModel', () => {
 
       await model.doGenerate({ prompt: [{ role: 'user', content: 'Hi' }] as any });
 
-      expect(captured).toContain('features.rmcp_client=true');
       expect(captured).toContain('mcp_servers.files.command=node');
       expect(captured).toContain('mcp_servers.files.args=["mcp.js"]');
       expect(captured).toContain('mcp_servers.files.env.API_KEY=abc');
@@ -812,6 +810,65 @@ describe('CodexCliLanguageModel', () => {
       expect(captured).toContain('mcp_servers.files.tool_timeout_sec=15');
       expect(captured).toContain('mcp_servers.files.enabled_tools=["list"]');
       expect(captured).toContain('mcp_servers.files.disabled_tools=["write"]');
+    });
+
+    it('ignores the deprecated reasoningSummaryFormat and rmcpClient settings and warns once each', async () => {
+      const calls: string[][] = [];
+      const lines = [JSON.stringify({ type: 'thread.started', thread_id: 'thread-noop' })];
+      (childProc as any).__setSpawnMock((cmd: string, args: string[]) => {
+        calls.push(args);
+        return makeMockSpawn(lines, 0)(cmd, args);
+      });
+
+      const warn = vi.fn();
+      const model = new CodexCliLanguageModel({
+        id: 'gpt-5',
+        settings: {
+          allowNpx: true,
+          color: 'never',
+          reasoningSummaryFormat: 'experimental',
+          rmcpClient: true,
+          logger: { debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() },
+        },
+      });
+      await model.doGenerate({ prompt: [{ role: 'user', content: 'Hi' }] as any });
+      await model.doGenerate({ prompt: [{ role: 'user', content: 'Hi again' }] as any });
+
+      // Codex CLI >= 0.175 exits with "unknown configuration field" for both keys.
+      expect(calls).toHaveLength(2);
+      for (const args of calls) {
+        expect(args.join(' ')).not.toContain('model_reasoning_summary_format');
+        expect(args.join(' ')).not.toContain('features.rmcp_client');
+      }
+      for (const setting of ['reasoningSummaryFormat', 'rmcpClient']) {
+        const warnings = warn.mock.calls.filter((call) =>
+          String(call[0]).includes(`${setting} is deprecated`),
+        );
+        expect(warnings).toHaveLength(1);
+      }
+    });
+
+    it('ignores reasoningSummaryFormat and rmcpClient supplied per call', async () => {
+      let captured: string[] = [];
+      const lines = [JSON.stringify({ type: 'thread.started', thread_id: 'thread-noop-call' })];
+      (childProc as any).__setSpawnMock((cmd: string, args: string[]) => {
+        captured = args;
+        return makeMockSpawn(lines, 0)(cmd, args);
+      });
+
+      const model = new CodexCliLanguageModel({
+        id: 'gpt-5',
+        settings: { allowNpx: true, color: 'never', logger: false },
+      });
+      await model.doGenerate({
+        prompt: [{ role: 'user', content: 'Hi' }] as any,
+        providerOptions: {
+          'codex-cli': { reasoningSummaryFormat: 'none', rmcpClient: true },
+        },
+      });
+
+      expect(captured.join(' ')).not.toContain('model_reasoning_summary_format');
+      expect(captured.join(' ')).not.toContain('features.rmcp_client');
     });
 
     it('emits --add-dir for each additional directory', async () => {
@@ -865,7 +922,7 @@ describe('CodexCliLanguageModel', () => {
           allowNpx: true,
           color: 'never',
           configOverrides: {
-            experimental_resume: '/tmp/session.jsonl',
+            web_search: 'live',
             hide_agent_reasoning: true,
             model_context_window: 200000,
             sandbox_workspace_write: { network_access: true },
@@ -875,7 +932,7 @@ describe('CodexCliLanguageModel', () => {
       await model.doGenerate({ prompt: [{ role: 'user', content: 'Hi' }] as any });
 
       const a = seen.args as string[];
-      expect(a).toContain('experimental_resume=/tmp/session.jsonl');
+      expect(a).toContain('web_search=live');
       expect(a).toContain('hide_agent_reasoning=true');
       expect(a).toContain('model_context_window=200000');
       expect(a).toContain('sandbox_workspace_write.network_access=true');
@@ -1094,7 +1151,6 @@ describe('CodexCliLanguageModel', () => {
         prompt: [{ role: 'user', content: 'Hi' }] as any,
         providerOptions: {
           'codex-cli': {
-            rmcpClient: true,
             mcpServers: {
               local: {
                 transport: 'stdio',
@@ -1118,7 +1174,6 @@ describe('CodexCliLanguageModel', () => {
         },
       });
 
-      expect(argsCaptured).toContain('features.rmcp_client=true');
       expect(argsCaptured).toContain('mcp_servers.local.command=node');
       expect(argsCaptured).toContain('mcp_servers.local.args=["override.js"]');
       expect(argsCaptured).toContain('mcp_servers.local.env.BASE=1');

@@ -3,14 +3,14 @@ import { codexExec } from 'ai-sdk-provider-codex-cli';
 
 // Demonstrates custom CWD and sandbox/approval options
 
-const model = codexExec('gpt-6-sol', {
+const model = codexExec('gpt-6.2-sol', {
   reasoningEffort: 'medium',
   allowNpx: true,
   cwd: process.cwd(),
   skipGitRepoCheck: true,
   // try fully autonomous mode (be careful):
   // fullAuto: true, // deprecated since Codex CLI 0.147: same as sandboxMode: 'workspace-write'
-  approvalMode: 'on-request',
+  approvalMode: 'never',
   sandboxMode: 'workspace-write',
   color: 'never',
 });

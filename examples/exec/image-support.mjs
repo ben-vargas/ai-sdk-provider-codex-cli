@@ -58,12 +58,12 @@ function getMediaType(filePath) {
   return SUPPORTED_EXTENSIONS[ext] || 'image/png';
 }
 
-// Create model instance - gpt-6-sol supports vision/multimodal inputs
-const model = codexExec('gpt-6-sol', {
+// Create model instance - gpt-6.2-sol supports vision/multimodal inputs
+const model = codexExec('gpt-6.2-sol', {
   reasoningEffort: 'medium',
   allowNpx: true,
   skipGitRepoCheck: true,
-  approvalMode: 'on-request',
+  approvalMode: 'never',
   sandboxMode: 'workspace-write',
   color: 'never',
 });

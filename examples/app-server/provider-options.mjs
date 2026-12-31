@@ -2,12 +2,12 @@ import { generateText } from 'ai';
 import { createCodexAppServer } from 'ai-sdk-provider-codex-cli';
 
 const appServer = createCodexAppServer({
-  defaultSettings: { minCodexVersion: '0.156.0', idleTimeoutMs: 30000 },
+  defaultSettings: { minCodexVersion: '0.180.0', idleTimeoutMs: 30000 },
 });
 
 try {
   async function main() {
-    const model = appServer('gpt-6-sol', {
+    const model = appServer('gpt-6.2-sol', {
       effort: 'low',
     });
 
@@ -39,7 +39,7 @@ try {
 
     console.log('\n=== Custom Config Overrides per Call ===');
     const configOverrides = {
-      experimental_resume: 'provider-options.jsonl',
+      hide_agent_reasoning: true,
       'sandbox_workspace_write.network_access': true,
     };
     console.log('Per-call option:', JSON.stringify({ configOverrides }));

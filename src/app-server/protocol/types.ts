@@ -108,7 +108,7 @@ export interface ModelInfo {
   serviceTiers?: ModelServiceTier[];
   /** Catalog default service tier id for this model, when one is configured (codex >= 0.153). */
   defaultServiceTier?: string | null;
-  /** @deprecated Superseded by `serviceTiers`; still emitted by codex 0.153-0.164. */
+  /** @deprecated Superseded by `serviceTiers`; still emitted by codex 0.153-0.180. */
   additionalSpeedTiers?: string[];
   [k: string]: unknown;
 }
@@ -126,11 +126,20 @@ export interface Thread {
   [k: string]: unknown;
 }
 
+/**
+ * Who reviews approval requests. `'user'` routes them to the client;
+ * `'auto_review'` (legacy alias `'guardian_subagent'`) to an automatic reviewer.
+ * When omitted, codex >= 0.180 picks `'auto_review'` for eligible OpenAI
+ * `workspace-write` sessions (0.156 always defaulted to `'user'`).
+ */
+export type ApprovalsReviewer = 'user' | 'auto_review' | 'guardian_subagent';
+
 export interface ThreadStartParams {
   model?: string | null;
   modelProvider?: string | null;
   cwd?: string | null;
   approvalPolicy?: unknown;
+  approvalsReviewer?: ApprovalsReviewer | null;
   sandbox?: unknown;
   config?: Record<string, unknown> | null;
   baseInstructions?: string | null;
@@ -156,6 +165,8 @@ export interface ThreadStartResponse {
   modelProvider: string;
   cwd: string;
   approvalPolicy: unknown;
+  /** Effective approvals reviewer; absent on older servers. */
+  approvalsReviewer?: ApprovalsReviewer;
   sandbox: unknown;
   reasoningEffort: string | null;
   /** Effective thread service tier (codex >= 0.153); absent on older servers. */
@@ -170,6 +181,7 @@ export interface ThreadResumeParams {
   modelProvider?: string | null;
   cwd?: string | null;
   approvalPolicy?: unknown;
+  approvalsReviewer?: ApprovalsReviewer | null;
   sandbox?: unknown;
   config?: Record<string, unknown> | null;
   baseInstructions?: string | null;
@@ -210,13 +222,15 @@ export interface TurnStartParams {
   input: UserInput[];
   cwd?: string | null;
   approvalPolicy?: unknown;
+  /** Applies to this turn and the thread's subsequent turns. */
+  approvalsReviewer?: ApprovalsReviewer | null;
   sandboxPolicy?: unknown;
   model?: string | null;
   /**
    * Reasoning effort. Open-ended string upstream (`ReasoningEffort = string`
    * in codex 0.153.4); known values include 'none', 'minimal', 'low',
-   * 'medium', 'high', 'xhigh', 'max', and 'ultra' (the last two since
-   * codex 0.149). Per-model availability comes from `model/list`.
+   * 'medium', 'high', 'xhigh', 'max', 'ultra' (both since codex 0.149), and
+   * 'persistent'. Per-model availability comes from `model/list`.
    */
   effort?: string | null;
   summary?: 'auto' | 'concise' | 'detailed' | 'none' | null;
@@ -244,10 +258,9 @@ export interface TurnStartParams {
  *
  * The known string codes are listed for narrowing and autocompletion, and the
  * trailing `(string & {})` member mirrors the validator's forward-compat
- * `z.string()` catch-all, so a newer Codex CLI's string codes (0.153 added
- * `rateLimitExceeded`, `sessionBudgetExceeded`, `misalignmentPolicyViolation`)
- * are always representable and comparable without casts. Compare against the
- * known literals and treat anything else as a generic error.
+ * `z.string()` catch-all, so a newer Codex CLI's string codes are always
+ * representable and comparable without casts. Compare against the known
+ * literals (synced with codex 0.180) and treat anything else as a generic error.
  *
  * Object variants are enumerated explicitly and deliberately NOT given an open
  * `Record<string, unknown>` catch-all: an index-signature member would turn
@@ -259,11 +272,21 @@ export interface TurnStartParams {
 export type CodexErrorInfo =
   | 'contextWindowExceeded'
   | 'usageLimitExceeded'
+  | 'apiKeySpendLimitExceeded'
+  | 'projectSpendLimitExceeded'
+  | 'organizationSpendLimitExceeded'
+  | 'gatewaySpendLimitExceeded'
   | 'rateLimitExceeded'
   | 'sessionBudgetExceeded'
   | 'misalignmentPolicyViolation'
+  | 'flexUnavailable'
   | 'serverOverloaded'
+  | 'modelNotFound'
+  | 'policyCapacityUnavailable'
+  | 'inferenceHookDenied'
   | 'cyberPolicy'
+  | 'bioPolicy'
+  | 'tooManyDenials'
   | 'internalServerError'
   | 'unauthorized'
   | 'badRequest'

@@ -13,12 +13,12 @@ import { z } from 'zod';
 
 console.log(' Codex CLI - Advanced Object Generation\n');
 
-// Use gpt-6-sol at medium reasoning effort for structured outputs.
-// gpt-6-sol also exposes xhigh, max and ultra for deeper reasoning.
-const model = codexExec('gpt-6-sol', {
+// Use gpt-6.2-sol at medium reasoning effort for structured outputs.
+// gpt-6.2-sol also exposes xhigh, max and ultra for deeper reasoning.
+const model = codexExec('gpt-6.2-sol', {
   allowNpx: true,
   skipGitRepoCheck: true,
-  approvalMode: 'on-request',
+  approvalMode: 'never',
   sandboxMode: 'workspace-write',
   color: 'never',
   reasoningEffort: 'medium',
