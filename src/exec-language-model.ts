@@ -115,6 +115,7 @@ const codexReasoningEfforts: Record<ReasoningEffort, true> = {
   xhigh: true,
   max: true,
   ultra: true,
+  persistent: true,
 };
 
 const codexCliProviderOptionsSchema: z.ZodType<CodexExecProviderOptions> = z

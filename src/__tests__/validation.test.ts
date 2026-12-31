@@ -5,7 +5,7 @@ import {
   validateAppServerSettings,
   validateSettings,
 } from '../validation.js';
-import { CODEX_SERVICE_TIERS } from '../types-shared.js';
+import { CODEX_REASONING_EFFORTS, CODEX_SERVICE_TIERS } from '../types-shared.js';
 
 describe('validateSettings', () => {
   it('accepts minimal settings', () => {
@@ -98,6 +98,13 @@ describe('validateSettings', () => {
       expect(res.valid).toBe(true);
       expect(res.errors).toHaveLength(0);
     }
+  });
+
+  it('accepts the persistent effort in both providers and per call (gpt-6.3-astra)', () => {
+    expect(CODEX_REASONING_EFFORTS).toContain('persistent');
+    expect(validateSettings({ reasoningEffort: 'persistent' }).errors).toEqual([]);
+    expect(validateAppServerSettings({ effort: 'persistent' }).errors).toEqual([]);
+    expect(appServerProviderOptionsSchema.safeParse({ effort: 'persistent' }).success).toBe(true);
   });
 
   it('rejects unknown reasoningEffort values', () => {

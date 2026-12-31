@@ -54,6 +54,8 @@ export type SandboxMode = 'read-only' | 'workspace-write' | 'danger-full-access'
 // 'none' is the newer "no extra reasoning" level for GPT-5.1+.
 // 'minimal' is retained as a backwards-compatible alias for older GPT-5 slugs.
 // 'max' and 'ultra' were added by Codex CLI 0.149 (gpt-6-astra / gpt-5.6 families).
+// 'persistent' keeps one turn working toward a time budget of up to 24 hours; so far
+// only gpt-6.3-astra (Codex CLI >= 0.177) offers it.
 // Which levels a model accepts is owned by Codex: inspect
 // `supportedReasoningEfforts` from `listModels()` / `provider.listModels()`.
 export type ReasoningEffort =
@@ -64,7 +66,8 @@ export type ReasoningEffort =
   | 'high'
   | 'xhigh'
   | 'max'
-  | 'ultra';
+  | 'ultra'
+  | 'persistent';
 
 /**
  * Every reasoning effort level known to this provider, in ascending order.
@@ -79,6 +82,7 @@ export const CODEX_REASONING_EFFORTS = [
   'xhigh',
   'max',
   'ultra',
+  'persistent',
 ] as const satisfies readonly ReasoningEffort[];
 
 /**

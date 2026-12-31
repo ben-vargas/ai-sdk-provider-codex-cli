@@ -71,6 +71,7 @@ const CODEX_REASONING_EFFORTS: Record<ReasoningEffort, true> = {
   xhigh: true,
   max: true,
   ultra: true,
+  persistent: true,
 };
 
 function resolveReasoningEffort(args: {
